@@ -5,4 +5,10 @@
 ***
 [dubbo服务调用过程](https://github.com/litter-fish/ReadSource/wiki/dubbo%E6%9C%8D%E5%8A%A1%E8%B0%83%E7%94%A8%E8%BF%87%E7%A8%8B)
 ***
-[dubbo服务路由](dubbo服务路由)
+[dubbo服务路由](https://github.com/litter-fish/ReadSource/wiki/dubbo%E6%9C%8D%E5%8A%A1%E8%B7%AF%E7%94%B1)
+***
+[dubbo服务目录 Directory](https://github.com/litter-fish/ReadSource/wiki/dubbo%E6%9C%8D%E5%8A%A1%E7%9B%AE%E5%BD%95-Directory)
+***
+[dubbo集群容错](https://github.com/litter-fish/ReadSource/wiki/dubbo%E9%9B%86%E7%BE%A4%E5%AE%B9%E9%94%99)
+***
+[dubbo负载均衡](https://github.com/litter-fish/ReadSource/wiki/dubbo%E8%B4%9F%E8%BD%BD%E5%9D%87%E8%A1%A1)
