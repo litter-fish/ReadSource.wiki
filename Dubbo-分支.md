@@ -5,6 +5,10 @@
 ***
 [dubbo服务调用过程](https://github.com/litter-fish/ReadSource/wiki/dubbo%E6%9C%8D%E5%8A%A1%E8%B0%83%E7%94%A8%E8%BF%87%E7%A8%8B)
 ***
+[Dubbo SPI](https://github.com/litter-fish/ReadSource/wiki/Dubbo-SPI)
+***
+[dubbo自适应拓展机制](https://github.com/litter-fish/ReadSource/wiki/dubbo%E8%87%AA%E9%80%82%E5%BA%94%E6%8B%93%E5%B1%95%E6%9C%BA%E5%88%B6)
+***
 [dubbo服务路由](https://github.com/litter-fish/ReadSource/wiki/dubbo%E6%9C%8D%E5%8A%A1%E8%B7%AF%E7%94%B1)
 ***
 [dubbo服务目录 Directory](https://github.com/litter-fish/ReadSource/wiki/dubbo%E6%9C%8D%E5%8A%A1%E7%9B%AE%E5%BD%95-Directory)
