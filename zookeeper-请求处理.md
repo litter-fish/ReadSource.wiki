@@ -1,6 +1,6 @@
 ## 会话创建请求
 过程流程图：
-![4f7a3421784392e444af93d520ef96a6.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p150)
+![会话创建](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper%20%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86/tree_3.jpg)
 
 ### 请求接收
 1. I/O层接收来自客户端的请求，NIOServerCnxn 负责维护客户端的连接
@@ -461,7 +461,7 @@ protected void pRequest2Txn(int type, long zxid, Request request, Record record,
 
 16. 将请求交给 ProposalRequestProcessor 处理器，请求会进入三个子流程进行处理：Sync流程，Proposal流程，commit流程
 处理流程：
-![636c4cbb75825d16fcca71ffefa4af80.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p149)
+![事务处理](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper%20%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86/tree.jpg)
 
 ```
 // --ProposalRequestProcessor.java
@@ -1040,7 +1040,7 @@ public void finishSessionInit(ServerCnxn cnxn, boolean valid) {
 
 ## SetData 请求
 过程图：
-![c39867718fb0c994dcefc6b61aab03e9.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p151)
+![SetData 请求](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper%20%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86/tree_1.jpg)
 
 ### 预处理
 1. I/O层接收来自客户端的请求，NIOServerCnxn 负责维护客户端的连接
@@ -1372,7 +1372,8 @@ synchronized public void sendResponse(ReplyHeader h, Record r, String tag) {
 
 ### GetData 非事务请求处理
 处理过程：
-![053a88c66be99280d5d810e8b67344f3.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p152)
+![GetData 非事务请求处理](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper%20%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86/tree_2.jpg)
+
 
 ### 预处理
 1. I/O层接收来自客户端的请求，NIOServerCnxn 负责维护客户端的连接
