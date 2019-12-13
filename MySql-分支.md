@@ -1,4 +1,4 @@
-![https://github.com/litter-fish/ReadSource/wiki/MySql-%E6%9E%B6%E6%9E%84](MySql 架构)
+[MySql 架构](https://github.com/litter-fish/ReadSource/wiki/MySql-%E6%9E%B6%E6%9E%84)
 ***
 [MySql 复制](https://github.com/litter-fish/ReadSource/wiki/MySql-%E5%A4%8D%E5%88%B6)
 ***
