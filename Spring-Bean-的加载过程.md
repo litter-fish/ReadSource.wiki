@@ -586,7 +586,7 @@ Spring通过提前暴露一个单例工厂方法，从而使其他bean能够引�
 
 3. prototype范围的依赖，对于“prototype”作用域的bean，容器不会进行缓存，无法提前暴露正在创建的bean，因此不支持循环依赖。
 
-![09fe44d2aa18ae60001726b854c94c98.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p512)
+![bean 循环依赖](https://github.com/litter-fish/ReadSource/blob/master/images/Bean%20%E7%9A%84%E5%8A%A0%E8%BD%BD%E8%BF%87%E7%A8%8B/%E6%88%AA%E5%B1%8F2019-12-07%E4%B8%8B%E5%8D%884.33.07.png)
 
 首先在创建bean即在将BeanDefinition转换为BeanWrapper后，bean属性填充之前，通过addSingletonFactory方法将bean的ObjectFactory加入缓存singletonFactories中
 ```
