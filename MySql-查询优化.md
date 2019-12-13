@@ -10,7 +10,7 @@
 
 ### 查询执行的基础
 一个查询执行的过程：
-![9092088eb9931b0947dd2cbf48aadcfe.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p385)
+![查询执行的过程](https://github.com/litter-fish/ReadSource/blob/master/images/MySql%20%E6%9F%A5%E8%AF%A2%E4%BC%98%E5%8C%96/16d3f4a73efa56d0.jpg)
 
 查询状态：
 1. Sleep
