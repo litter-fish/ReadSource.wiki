@@ -9,7 +9,7 @@ ConcurrentHashMap 是一个线程安全的Map集合，在高并发情况下可�
 ConcurrentHashMap 底层采用，数组+链表+红黑树实现，并通过CAS+Synchroized来保证并发更新
 
 ### 类继承关系
-![b6c2c0f248d59300b2e826467a8c7cc2.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p257)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Java%20ConcurrentHashMap%20%E6%BA%90%E7%A0%81%E8%A7%A3%E6%9E%90/ConcurrentHashMap.png)
 
 ### 重要属性
 ```
