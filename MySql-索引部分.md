@@ -46,15 +46,15 @@ InnoDB的自适应哈希索引，当InnoDB注意到某些索引被使用的非�
 
 MyISAM存储引擎索引数据分布
 主键和非主键的分布都是一样的
-![2b44564db5223fbce755f59ad9cda04d.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p379)
+![MyISAM存储引擎索引数据分布](https://github.com/litter-fish/ReadSource/blob/master/images/MySql%20%E7%B4%A2%E5%BC%95%E9%83%A8%E5%88%86/%E5%B1%8F%E5%B9%95%E5%BF%AB%E7%85%A7%202019-09-29%20%E4%B8%8B%E5%8D%889.17.39.png)
 
 
 INNODN存储引擎数据分布
 主键（聚簇索引）的分布：
-![3a0304361e4759bc02b868b8d9debc05.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p377)
+![主键（聚簇索引）的分布](https://github.com/litter-fish/ReadSource/blob/master/images/MySql%20%E7%B4%A2%E5%BC%95%E9%83%A8%E5%88%86/%E5%B1%8F%E5%B9%95%E5%BF%AB%E7%85%A7%202019-09-29%20%E4%B8%8B%E5%8D%889.09.40.png)
 
 非聚簇索引的分布：
-![8e074308dc020c89d07e8bb3772d5af4.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p378)
+![非聚簇索引的分布](https://github.com/litter-fish/ReadSource/blob/master/images/MySql%20%E7%B4%A2%E5%BC%95%E9%83%A8%E5%88%86/%E5%B1%8F%E5%B9%95%E5%BF%AB%E7%85%A7%202019-09-29%20%E4%B8%8B%E5%8D%889.11.05.png)
 
 6. 覆盖索引，一个索引包含所有需要查询的字段值，MySql只能使用B-Tree做覆盖索引。
 延迟关联的优化方式
@@ -65,15 +65,14 @@ INNODN存储引擎数据分布
 1. 当storage engine 读取下一行时，首先读取索引元组，然后使用索引元组在基表中定位和读取整行数据。
 2. server层评估where条件，如果该行数据满足where条件则使用，否则丢弃。
 3. 执行步骤1，直到读取最后一行数据。
-![b97b5bfb3e29d8101a540a6eb9e76605.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p380)
+![索引下切](https://github.com/litter-fish/ReadSource/blob/master/images/MySql%20%E7%B4%A2%E5%BC%95%E9%83%A8%E5%88%86/index-access-2phases.png)
 
 使用ICP：
 1. storage engine 从索引中读取下一条索引元组
 2. storage engine 使用索引元组评估下推的索引条件，如果没有满足where条件，storage engine 将会处理下一条索引元组。
 只有当索引元组满足下推的索引条件的时候，才会继续取基表中读取数据。
 3. 如果满足下推的索引条件，storage engine 通过索引元组定位基表的行和读取行数据并返回给server。
-
-![75cee7ac8c02b0d7a385024a2d7e5b87.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p381)
+![索引下切](https://github.com/litter-fish/ReadSource/blob/master/images/MySql%20%E7%B4%A2%E5%BC%95%E9%83%A8%E5%88%86/index-access-with-icp.png)
 
 
 使用条件：
