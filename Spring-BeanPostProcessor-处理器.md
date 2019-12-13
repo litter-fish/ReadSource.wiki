@@ -1,5 +1,5 @@
 ### BeanPostProcessor 结构
-![d88c607becf3bae52036005a2510b16d.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p513)
+![BeanPostProcessor](https://github.com/litter-fish/ReadSource/blob/master/images/BeanPostProcessor%20%E5%A4%84%E7%90%86%E5%99%A8/BeanPostProcessor.png)
 
 ### BeanPostProcessor接口
 ```
