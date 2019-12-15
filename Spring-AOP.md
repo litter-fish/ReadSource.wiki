@@ -17,7 +17,7 @@ public class AopNamespaceHandler extends NamespaceHandlerSupport {
 ```
 
 ### aspectj-autoproxy标签解析时序图
-![7d1e2685a216395638189f39f6a89ec6.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p533)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20AOP/aspectj-autoproxy%E6%A0%87%E7%AD%BE%E8%A7%A3%E6%9E%90%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
 
 ### aspectj-autoproxy标签解析
 ```
@@ -163,12 +163,12 @@ public void a() {
 
 ### 自动注入AnnotationAwareAspectJAutoProxyCreator
 类的层次结构
-![0956543db0158485174bb4bb26587787.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p531)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20AOP/AnnotationAwareAspectJAutoProxyCreator.png)
 
 从层次关系中可知，该类间接实现了BeanPostProcessor接口，因此在bean的实例化和初始化时会调用相应的回调逻辑
 
 创建代理核心逻辑时序图
-![e4d8d551c0a8f4df1379bbbf090a33cc.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p532)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20AOP/%E5%88%9B%E5%BB%BA%E4%BB%A3%E7%90%86%E6%A0%B8%E5%BF%83%E9%80%BB%E8%BE%91%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
 
 **初始化bean后置处理器的调用**
 ```
@@ -712,7 +712,7 @@ public static boolean canApply(Pointcut pc, Class<?> targetClass, boolean hasInt
 ```
 
 ### 创建代理时序图
-![02e673a57f392d0e22d1bd2ddd49a98e.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p535)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20AOP/%E5%88%9B%E5%BB%BA%E5%8A%A8%E6%80%81%E4%BB%A3%E7%90%86%E6%97%B6%E5%BA%8F%E5%9B%BE_1.png)
 
 ### 针对增强创建代理
 ```
