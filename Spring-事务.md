@@ -26,7 +26,7 @@ public class TxNamespaceHandler extends NamespaceHandlerSupport {
 ```
 
 ### annotation-driven标签解析时序图
-![7850741c2280e13a81d968e65e457be8.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p537)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20%E4%BA%8B%E5%8A%A1/%E4%BA%8B%E5%8A%A1%E6%A0%87%E7%AD%BE%E8%A7%A3%E6%9E%90%E9%A1%BA%E5%BA%8F%E5%9B%BE.png)
 
 ### annotation-driven标签解析
 ```
@@ -122,7 +122,7 @@ public static BeanDefinition registerAutoProxyCreatorIfNecessary(BeanDefinitionR
 ```
 
 ### InfrastructureAdvisorAutoProxyCreator的继承结构
-![3c4a775b0d35ffda4118a4ffa2a332c4.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p540)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20%E4%BA%8B%E5%8A%A1/InfrastructureAdvisorAutoProxyCreator.png)
 
 从上图可知，其间接实现了SmartInstantiationAwareBeanPostProcessor接口，及该bean在实例化和初始化的时候会进行相应回调函数的调用
 
@@ -225,7 +225,7 @@ public static List<Advisor> findAdvisorsThatCanApply(List<Advisor> candidateAdvi
 
 回顾之前开启事务自定义标签解析过程，在解析中会向Spring注入一个BeanFactoryTransactionAttributeSourceAdvisor的bean，
 查看该bean的类继承结构，其间接实现了Advisor接口，所有上面的candidateAdvisors中会包含该bean，且该bean也实现了PointcutAdvisor接口
-![1f8c4e924313e5bdc3180fe13556243e.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p541)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20%E4%BA%8B%E5%8A%A1/BeanFactoryTransactionAttributeSourceAdvisor.png)
 
 ```
 // org/springframework/aop/support/AopUtils.java
@@ -787,7 +787,7 @@ public Object invoke(final MethodInvocation invocation) throws Throwable {
 ```
 
 ### 事务执行框架时序图
-![8d26f6cdb7622a96b28a4d0324d3409d.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p539)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20%E4%BA%8B%E5%8A%A1/%E5%88%9B%E5%BB%BA%E4%BA%8B%E5%8A%A1%E6%97%B6%E5%BA%8F%E5%9B%BE_1.png)
 
 ### 事务执行框架
 ```
@@ -871,7 +871,7 @@ protected TransactionInfo createTransactionIfNecessary(
 ```
 
 ### 获取事务的时序图
-![1e52f1085631c6869ba7e0d0058df314.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p538)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20%E4%BA%8B%E5%8A%A1/%E5%88%9B%E5%BB%BA%E4%BA%8B%E5%8A%A1%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
 
 ### 获取事务
 ```
