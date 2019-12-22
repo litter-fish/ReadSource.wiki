@@ -214,6 +214,7 @@ web应用在终止时，servlet容器会先调用servlet对象的destroy方法�
 
 
 ### DispatcherServlet 类层次结构
+![DispatcherServlet](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20MVC/DispatcherServlet.png)
 
 从上图可知DispatcherServlet间接实现了HttpServlet，因此通过init方法进行容器的初始化
 
