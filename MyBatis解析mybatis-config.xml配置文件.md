@@ -956,3 +956,97 @@ private void typeHandlerElement(XNode parent) throws Exception {
     }
 }
 ```
+
+**解析定义 SQL 映射语句**
+
+通过映射器告诉 MyBatis 到哪里去找定义 SQL 的映射语句，可以使用相对于类路径的资源引用， 或完全限定资源定位符（包括 file:/// 的 URL），或类名和包名等方式定义
+
+使用相对于类路径的资源引用
+```
+<mappers>
+  <mapper resource="org/mybatis/builder/AuthorMapper.xml"/>
+</mappers>
+```
+使用完全限定资源定位符（URL）
+```
+<mappers>
+  <mapper url="file:///var/mappers/AuthorMapper.xml"/>
+</mappers>
+```
+使用映射器接口实现类的完全限定类名
+```
+<mappers>
+  <mapper class="org.mybatis.builder.AuthorMapper"/>
+</mappers>
+```
+将包内的映射器接口实现全部注册为映射器
+```
+<mappers>
+  <package name="org.mybatis.builder"/>
+</mappers>
+```
+
+解析SQL语句
+```
+/**
+ * 如果要同时使用package自动扫描和通过mapper明确指定要加载的mapper，则必须先声明mapper，然后声明package，否则DTD校验会失败。
+ */
+private void mapperElement(XNode parent) throws Exception {
+    if (parent != null) {
+        for (XNode child : parent.getChildren()) {
+            // 如果要同时使用package自动扫描和通过mapper明确指定要加载的mapper，一定要确保package自动扫描的范围不包含明确指定的mapper，
+            // 否则在通过package扫描的interface的时候，尝试加载对应xml文件的loadXmlResource()的逻辑中出现判重出错，
+            // 报org.apache.ibatis.binding.BindingException异常，即使xml文件中包含的内容和mapper接口中包含的语句不重复也会出错，
+            // 包括加载mapper接口时自动加载的xml mapper也一样会出错。
+            /**
+             * <mappers>
+             *   <package name="org.mybatis.builder"/>
+             * </mappers>
+             */
+            if ("package".equals(child.getName())) {
+                String mapperPackage = child.getStringAttribute("name");
+
+                // 通过package自动搜索加载的方式
+                configuration.addMappers(mapperPackage);
+            } else {
+                String resource = child.getStringAttribute("resource");
+                String url = child.getStringAttribute("url");
+                String mapperClass = child.getStringAttribute("class");
+                /**
+                 * <mappers>
+                 *   <mapper resource="org/mybatis/builder/AuthorMapper.xml"/>
+                 * </mappers>
+                 */
+                if (resource != null && url == null && mapperClass == null) {
+                    ErrorContext.instance().resource(resource);
+                    InputStream inputStream = Resources.getResourceAsStream(resource);
+                    XMLMapperBuilder mapperParser = new XMLMapperBuilder(inputStream, configuration, resource, configuration.getSqlFragments());
+                    mapperParser.parse();
+
+                    /**
+                     * <mappers>
+                     *   <mapper url="file:///var/mappers/AuthorMapper.xml"/>
+                     * </mappers>
+                     */
+                } else if (resource == null && url != null && mapperClass == null) {
+                    ErrorContext.instance().resource(url);
+                    InputStream inputStream = Resources.getUrlAsStream(url);
+                    XMLMapperBuilder mapperParser = new XMLMapperBuilder(inputStream, configuration, url, configuration.getSqlFragments());
+                    mapperParser.parse();
+
+                    /**
+                     * <mappers>
+                     *   <mapper class="org.mybatis.builder.AuthorMapper"/>
+                     * </mappers>
+                     */
+                } else if (resource == null && url == null && mapperClass != null) {
+                    Class<?> mapperInterface = Resources.classForName(mapperClass);
+                    configuration.addMapper(mapperInterface);
+                } else {
+                    throw new BuilderException("A mapper element may only specify a url, resource or class, but not more than one.");
+                }
+            }
+        }
+    }
+}
+```
