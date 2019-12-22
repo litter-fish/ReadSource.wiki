@@ -33,7 +33,7 @@ ContextLoaderListener 实现了 ServletContextListener 接口，在服务器启�
 当服务器被关闭时会执行contextDestroyed方法关闭根web服务器上下文
 
 **ContextLoaderListener初始化时序图**
-![cfb58e59a6d21426a7e44cb1be4d6b76.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p547)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20MVC/web%E5%AE%B9%E5%99%A8ContextLoaderListener%E5%88%9D%E5%A7%8B%E5%8C%96%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
 
 **初始化根web服务器上下文**
 ```
@@ -600,7 +600,7 @@ private void initThemeResolver(ApplicationContext context) {
 ```
 
 * 初始化HandlerMappings
-![b524add0e4fa02f529160c5f205145a9.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p549)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20MVC/HandlerMapping.png)
 
 初始化 handlerMappings
 ```
@@ -645,7 +645,7 @@ private void initHandlerMappings(ApplicationContext context) {
 ```
 
 * 初始化HandlerAdapters
-![129cf34086166736c3f9f9a80099f180.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p548)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20MVC/HandlerAdapter.png)
 
 HttpRequestHandlerAdapter：HTTP请求处理器适配器，仅仅只支持对HTTP请求处理器的适配
 SimpleControllerHandlerAdapter：简单控制器处理器适配器，将HTTP请求适配到一个控制器的实现进行处理
@@ -740,7 +740,7 @@ private void initHandlerExceptionResolvers(ApplicationContext context) {
 </bean>
 ```
 
-![f1423a4865588c50b62af32abd5bd2bb.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p550)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20MVC/ViewResolver.png)
 
 初始化 View 解析器
 ```
@@ -784,10 +784,10 @@ private void initViewResolvers(ApplicationContext context) {
 
 
 ### 请求处理的时序图
-![ce6c72cca846016f19ab2dd5375e60eb.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p542)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20MVC/doGet%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
 
 ### DispatcherServlet 类层次结构
-
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20MVC/DispatcherServlet.png)
 从图中我们知道DispatcherServlet继承HttpServlet类，并在父父类FrameworkServlet中重写了相应的请求方法
 
 ### doPost具体逻辑分析
@@ -897,7 +897,8 @@ protected void doService(HttpServletRequest request, HttpServletResponse respons
 ```
 首先对request设置一些必要属性，如Spring上下文、localeResolver、themeResolver等
 然后进入真正的逻辑处理流程
-先看下doDispatch时序图![e94b220de35a1006a0f61a99091b94bc.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p544)
+先看下doDispatch时序图
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20MVC/doDispatch.png)
 
 ```
 // org/springframework/web/servlet/DispatcherServlet.java
@@ -1000,7 +1001,7 @@ protected void doDispatch(HttpServletRequest request, HttpServletResponse respon
 9. 最后处理返回结果
 
 获取HandlerExecutionChain时序图
-![70a5517d7b7c7a0f030083facc739984.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p545)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Spring%20MVC/HandlerExecutionChain%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
 
 根据request获取HandlerExecutionChain
 ```
