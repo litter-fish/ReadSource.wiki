@@ -1,5 +1,5 @@
 ### MyBatis解析mybatis-config.xml配置文件时序图
-![e015fe37b236a59a465d3f1c62208007.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p551)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%E8%A7%A3%E6%9E%90mybatis-config.xml%E9%85%8D%E7%BD%AE%E6%96%87/MyBatis%E8%A7%A3%E6%9E%90%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6mybatis-config.xml%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
 
 ### SqlSessionFactoryBuilder
 ```
