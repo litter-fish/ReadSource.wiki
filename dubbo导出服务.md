@@ -1,8 +1,7 @@
 ### 导出服务入口
 
 服务导出的入口方法是 ServiceBean 的 onApplicationEvent。
-    onApplicationEvent 是一个事件响应方法，
-    该方法会在收到 Spring 上下文刷新事件后执行服务导出操作
+onApplicationEvent 是一个事件响应方法，该方法会在收到 Spring 上下文刷新事件后执行服务导出操作
 
 ```
 public void onApplicationEvent(ContextRefreshedEvent event) {
@@ -15,7 +14,7 @@ public void onApplicationEvent(ContextRefreshedEvent event) {
 ```
 先判断是否要延迟导出或者导出未被取消，接着进行服务导出
 
-** isDelay 方法，当方法返回 true 时，表示无需延迟导出，返回 false 时，表示需要延迟导出。**
+**isDelay 方法，当方法返回 true 时，表示无需延迟导出，返回 false 时，表示需要延迟导出。**
 
 ```
  // -☆- ServiceBean
@@ -298,9 +297,11 @@ protected List<URL> loadRegistries(boolean provider) {
 }
 ```
 首先检测是否存在注册中心配置类，不存在则抛出异常，
-接着遍历配置的注册中心配置，处理address，然后构造一个 URL 列表并返回
+接着遍历配置的注册中心配置，处理address，然后构造一个 URL 列表，通过判断条件，决定是否添加 url 到 registryList 中
 
-### 组装 URL
+### 根据指定协议导出服务
+
+**首先组装 URL**
 ```
 private void doExportUrlsFor1Protocol(P
         rotocolConfig protocolConfig, List<URL> registryURLs) {
@@ -401,12 +402,12 @@ private void doExportUrlsFor1Protocol(P
 首先根据配置组装一个map对象，对象包括side、版本、时间戳以及进程号等信息，
 接着根据map及host 和 port 组装一个URL对象。
 
-**检测 <dubbo:method> 标签中的配置信息，并将相关配置添加到 map 中**
+**接着检测 <dubbo:method> 标签中的配置信息，并将相关配置添加到 map 中**
 
 ```
 private void doExportUrlsFor1Protocol(
         ProtocolConfig protocolConfig, List<URL> registryURLs) {
-    // ...
+    // 省略组装 URL
 
     // methods 为 MethodConfig 集合，MethodConfig 中存储了 <dubbo:method> 标签的配置信息
     if (methods != null && !methods.isEmpty()) {
@@ -433,12 +434,14 @@ private void doExportUrlsFor1Protocol(
                     if (
                         argument.getType() != null
                         && argument.getType().length() > 0) {
+                        // 获取接口中定义的方法
                         Method[] methods = interfaceClass.getMethods();
                         if (methods != null && methods.length > 0) {
                             for (int i = 0; i < methods.length; i++) {
                                 String methodName = methods[i].getName();
                                 // 比对方法名，查找目标方法
                                 if (methodName.equals(method.getName())) {
+                                    // 获取方法参数类型数组
                                     Class<?>[] argtypes =
                                         methods[i].getParameterTypes();
                                     if (argument.getIndex() != -1) {
@@ -492,7 +495,7 @@ private void doExportUrlsFor1Protocol(
         }
     }
 
-    // ...
+    // 省略导出 Dubbo 服务
 }
 ```
 伪代码解释
@@ -587,10 +590,11 @@ private void doExportUrlsFor1Protocol(
 
 ### Invoker 创建过程
 
-Invoker 是实体域，它是 Dubbo 的核心模型，其它模型都向它靠扰，或转换成它，它代表一个可执行体，可向它发起 invoke 调用，它有可能是一个本地的实现，也可能是一个远程的实现，也可能一个集群实现。
+>Invoker 是实体域，它是 Dubbo 的核心模型，其它模型都向它靠扰，或转换成它，它代表一个可执行体，可向它发起 invoke 调用，它有可能是一个本地的实现，也可能是一个远程的实现，也可能一个集群实现。
 
-Invoker 是由 ProxyFactory 创建而来，Dubbo 默认的 ProxyFactory 实现类是 JavassistProxyFactory
+>Invoker 是由 ProxyFactory 创建而来，Dubbo 默认的 ProxyFactory 实现类是 JavassistProxyFactory
 
+**先看Invoker的获取过程**
 ```
 public <T> Invoker<T> getInvoker(T proxy, Class<T> type, URL url) {
     // 为目标类创建 Wrapper
@@ -1165,6 +1169,11 @@ public <T> Exporter<T> export(final Invoker<T> originInvoker)
             registeredProviderUrl);
 }
 ```
+* 首先调用 doLocalExport 导出服务，
+* 接着向注册中心注册服务，
+* 然后向注册中心进行订阅 override 数据，
+* 最后创建并返回 DestroyableExporter
+
 **doLocalExport 导出服务**
 ```
 private <T> ExporterChangeableWrapper<T> doLocalExport(
@@ -1194,7 +1203,9 @@ private <T> ExporterChangeableWrapper<T> doLocalExport(
     return exporter;
 }
 ```
-**DubboProtocol export 方法**
+首先尝试从缓存中获取，有则返回，如果没有，则调用 protocol 的 export 方法导出服务
+
+**DubboProtocol export 方法导出服务**
 ```
 public <T> Exporter<T> export(Invoker<T> invoker) throws RpcException {
     URL url = invoker.getUrl();
@@ -1202,7 +1213,7 @@ public <T> Exporter<T> export(Invoker<T> invoker) throws RpcException {
     // 获取服务标识，理解成服务坐标也行。由服务组名，服务名，服务版本号以及端口组成。比如：
     // demoGroup/com.alibaba.dubbo.demo.DemoService:1.0.1:20880
     String key = serviceKey(url);
-    // 创建 DubboExporter
+    // 创建 DubboExporter 实例
     DubboExporter<T> exporter =
         new DubboExporter<T>(invoker, key, exporterMap);
     // 将 <key, exporter> 键值对放入缓存中
@@ -1230,6 +1241,10 @@ public <T> Exporter<T> export(Invoker<T> invoker) throws RpcException {
     return exporter;
 }
 ```
+* 首先获取由服务组名，服务名，服务版本号以及端口组成服务标识，理解成服务坐标也行，
+* 接着创建 DubboExporter 实例 exporter
+* 然后将上面创建的exporter实例保存到缓存中，key为第一步的服务标识
+* 接着会根据url启动服务器，打开一个TCP长连接
 
 **打开服务**
 ```
@@ -1253,7 +1268,9 @@ private void openServer(URL url) {
     }
 }
 ```
+首先也是先访问缓存获取服务器实例，如果服务器已创建，则根据 url 中的配置重置服务器，否则创建服务器实例
 
+**创建服务器实例**
 ```
 /**
  - 创建服务器实例
@@ -1312,6 +1329,7 @@ private ExchangeServer createServer(URL url) {
 }
 ```
 
+**创建 ExchangeServer**
 ```
 public static ExchangeServer bind(URL url, ExchangeHandler handler)
         throws RemotingException {
@@ -1330,6 +1348,7 @@ public static ExchangeServer bind(URL url, ExchangeHandler handler)
 
 
 ```
+//
 public ExchangeServer bind(URL url, ExchangeHandler handler)
         throws RemotingException {
     // 创建 HeaderExchangeServer 实例，该方法包含了多个逻辑，分别如下：
@@ -1378,6 +1397,7 @@ public Server bind(URL url, ChannelHandler listener)
 }
 ```
 
+**创建 NettyServer**
 ```
 public class NettyServer extends AbstractServer implements Server {
     public NettyServer(URL url, ChannelHandler handler)
@@ -1389,9 +1409,7 @@ public class NettyServer extends AbstractServer implements Server {
                 ExecutorUtil.setThreadName(url, SERVER_THREAD_POOL_NAME)));
     }
 }
-```
 
-```
 public abstract class AbstractServer extends AbstractEndpoint implements Server {
     public AbstractServer(URL url, ChannelHandler handler)
             throws RemotingException {
@@ -1446,6 +1464,7 @@ public abstract class AbstractServer extends AbstractEndpoint implements Server 
 }
 ```
 
+**Netty创建TCP连接**
 ```
 protected void doOpen() throws Throwable {
     NettyHelper.setNettyLoggerFactory();
