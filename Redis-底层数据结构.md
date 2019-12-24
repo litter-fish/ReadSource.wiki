@@ -26,13 +26,13 @@ struct sdshdr {
 如果对SDS进行修改之后，SDS的长度将小于1M，那么程序将分配和len属性大小的使用空间，这时len的长度等于free
 初始情况：
 s = "RE";
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/EC18FD1F-801A-42ED-A865-A438A762F8F9.png)
 
 执行，sdscat(s, "DIS")后，len=5、free=5，如下图所示：
 ![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
 
 如果再次执行，sdscat(s, "TEST")，free足够加入字符串，不需要在进行内存重分配操作，如：
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/9D31AC61-579A-44D5-8CC5-F1DEC4F39D57.png)
 
 如果SDS修改后长度大于1M，程序会分配1M未使用空间
 
