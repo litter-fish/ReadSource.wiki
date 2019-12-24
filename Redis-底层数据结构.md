@@ -14,7 +14,7 @@ struct sdshdr {
 ```
 
 实例：
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/2EE88BE1-44C8-428E-BEEC-4FB211F46F36.png)
 
 ### SDS的好处：
 1. SDS中记录了字符串长度，因此复杂度是一个常数
@@ -29,10 +29,10 @@ s = "RE";
 ![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/EC18FD1F-801A-42ED-A865-A438A762F8F9.png)
 
 执行，sdscat(s, "DIS")后，len=5、free=5，如下图所示：
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/9D31AC61-579A-44D5-8CC5-F1DEC4F39D57.png)
 
 如果再次执行，sdscat(s, "TEST")，free足够加入字符串，不需要在进行内存重分配操作，如：
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/9D31AC61-579A-44D5-8CC5-F1DEC4F39D57.png)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/E9F48F26-18A7-47A9-8BBE-539B66B29930.png)
 
 如果SDS修改后长度大于1M，程序会分配1M未使用空间
 
@@ -81,7 +81,7 @@ typedef struct list {
 ```
 
 结构实例：
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/58B1E35B-6979-4B44-A070-B37444A338EC.png)
 
 ## 字典
 
@@ -134,7 +134,7 @@ typedef struct dict {
 ```
 
 实例：
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/AFAE5A7A-96A2-4814-B89C-7D2D38FE1D59.png)
 
 ### rehash
 执行步骤：
@@ -142,15 +142,15 @@ typedef struct dict {
     如果执行的是一个扩展操作，则ht[1]的大小等于ht[0].used * 2
     如果执行的是收缩操作，则ht[1]的大小为第一个大于等于ht[0].used的2的n次方
   
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/AA1632F3-3FA8-44C6-AFB1-E63D4A6DB8E4.png)
 
 2. 将ht[0]上的所有键值对rehash到ht[1]上：设置索引计数器变量rehashidx=0，表示正在进行rehash操作，在进行rehash期间，每次执行添加、删除、查找和更新操作时，会顺带将ht[0]中下标为rehashidx的键值迁移到ht[1]中，当rehash完成，将计数器增加1
 
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/EBC752BF-4643-4A17-9C89-84F44FC78533.png)
 
 
 3. 当ht[0]的所有键都重新迁移到ht[1]上，释放ht[0]，将ht[1]设置为ht[0]，并在ht[1]上新创建一个空白哈希表，将rehashidx设置为-1
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/79BC4717-E761-462F-B582-5DBCE67BEE27.png)
 
 **哈希表执行扩容的条件**
 1. 服务器目前没有在执行bgsave或bgrewriteaof命令，且负载因子大于等于1
@@ -214,7 +214,7 @@ typedef struct zskiplist {
 ```
 
 如下图所示跳跃表：
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/1C204298-99A8-4F0E-AA04-2D3ACFD99BE9.png)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/B7698E99-10E7-434C-84C0-979C77C1B83B.png)
 
 ## 整数集合
 
@@ -231,7 +231,7 @@ typedef struct intset {
     int8_t contents[];
 } intset;
 ```
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/1CF31740-121D-482D-AE95-1DD04E7EFBBD.png)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/DAA10091-45F2-4F02-862C-3433233F70CD.png)
 
 
 ### 升级
@@ -254,7 +254,7 @@ typedef struct intset {
 
 ### 构成
 目的是为了节约内存，使用连续内存进行存储。
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/CE78818F-EA63-4FF9-87FE-6ED0BF663CCD.png)
 
 
 
@@ -301,43 +301,43 @@ REDIS_ENCODEING_SKIPLIST：跳跃表和字典
 embstr用于保存短字符串，与raw区别：调用一次内存分配策略，申请一个连续的内存空间
 
 raw与embstr存储结构
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/E2F90373-6900-4A1D-B0A0-CB744491000D.png)
 
 
 ### 列表对象
 列表对象可以使用ziplist和linkedlist存储。
 
 1. 当列表中的元素个数小于512个且所有字符串元素的长度都小于64字节时使用ziplist存储
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/3E163C51-8C2D-41BB-B562-998999ABADDD.png)
 
 2. 否则使用linkedlist存储
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/FEC1365C-F165-43F7-87C3-C2F2D69F9DB7.png)
 
 ### 哈希对象
 哈希对象可以使用ziplist和hashtable存储
 
 1. 当键值对的个数小于512个且所有键值对的字符串长度都小于64字节时使用ziplist存储
 同一个键值对总是挨在一起，键在前值在后，先添加的在表头，后添加的在表尾
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/F209F9D2-4011-444D-B625-886BC220C063.png)
 
 2. 否则使用 hashtable 存储
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/768E7A21-8B11-4BA0-A671-A1C72B761D7C.png)
 
 ### 集合对象
 集合对象可以使用intset和hashtable存储
 
 1. 如果集合对象中保存的元素都是整数值且数量小于512个时将使用intset存储
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/1CF31740-121D-482D-AE95-1DD04E7EFBBD.png)
 
 2. 否则使用 hashtable 存储
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/92DEB73E-A0C9-4AD1-9AEF-1C0CC86F6E74.png)
 
 ### 有序集合对象
 有序集合对象可以使用ziplist和skiplist存储
 
 1. 如果有序集合的元素小于128个且所有的元素长度小于64字节时使用ziplist存储，
 使用两个挨着的连续压缩列表节点保存，第一个节点保存元素成员，第二个节点保存分值
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/EEFEF32F-8480-42D6-990E-BB38DA161D80.png)
 
 2. 否则使用跳跃表进行存储
 首先按照分值从小到大的顺序将元素存储在跳跃表中，同时会创建一个从成员到分值的哈希映射dict。
@@ -347,7 +347,7 @@ raw与embstr存储结构
 跳跃表使用有序集合，因此能够保留范围型操作的优点
 而使用哈希能够以O(1)的复杂度进行查找操作。
 
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/1C204298-99A8-4F0E-AA04-2D3ACFD99BE9.png)
 
 
 
@@ -366,7 +366,7 @@ raw与embstr存储结构
 2. 子进程创建一个临时AOF文件
 3. 子进程循环读取所有数据库的所有键值对，并保存到临时AOF文件中
 4. 子进程在重新过程中，主进程继续处理命令，并将修改命令写入AOF缓存和AOF重写缓存中
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/截屏2019-11-18下午9.30.03.png)
 
 5. 当子进程完成数据重写，将向主进程发送一个信号，主进程接收到这个信号后。
 6. 主进程会将AOF重写缓存中的命令重写到临时AOF文件中。
@@ -376,12 +376,12 @@ raw与embstr存储结构
 ### 事件
 
 **文件事件处理**
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/截屏2019-11-18下午9.38.32.png)
 
 IO多路复用程序总是将所有产生套接字存放到一个队列中，然后通过这个队列，以有序、同步、每次一个套接字的方式向文件事件分派器传送套接字。
 
 IO多路复用组件
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/截屏2019-11-18下午9.49.17.png)
 
 
 
@@ -397,7 +397,7 @@ struct redisServer {
     .....
 };
 ```
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/截屏2019-11-18下午8.56.11.png)
 
 ### 客户端属性
 ```
@@ -507,7 +507,7 @@ struct redisCommand {
 
 4. 执行预备操作，检查cmd是否为空、参数个数是否正确、是否身份认证等
 5. 执行命令，将执行的结果保存到回复缓冲区中
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/截屏2019-11-18下午7.30.47.png)
 
 6. 执行后续操作，是否开启慢查询并且满足慢查询条件、是否需要进行AOF等等。
 7. 将命令结果发送给客户端
