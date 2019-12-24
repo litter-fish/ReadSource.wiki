@@ -1,4 +1,6 @@
-1. 服务导出的入口方法是 ServiceBean 的 onApplicationEvent。
+### 导出服务入口
+
+服务导出的入口方法是 ServiceBean 的 onApplicationEvent。
     onApplicationEvent 是一个事件响应方法，
     该方法会在收到 Spring 上下文刷新事件后执行服务导出操作
 
@@ -11,11 +13,10 @@ public void onApplicationEvent(ContextRefreshedEvent event) {
     }
 }
 ```
+先判断是否要延迟导出或者导出未被取消，接着进行服务导出
 
-2.  isDelay 方法，当方法返回 true 时，表示无需延迟导出。
-    返回 false 时，表示需要延迟导出。
+** isDelay 方法，当方法返回 true 时，表示无需延迟导出，返回 false 时，表示需要延迟导出。**
 
-       
 ```
  // -☆- ServiceBean
 private boolean isDelay() {
@@ -31,13 +32,12 @@ private boolean isDelay() {
 }
 ```
 
-    supportedApplicationListener: 变量用于表示当前的 Spring 容器是否支持 ApplicationListener，这个值初始为 false。
-    在 Spring 容器将自己设置到 ServiceBean 中时，ServiceBean 的 setApplicationContext 方法会检测 Spring 容器是否支持 ApplicationListener。
-    若支持，则将 supportedApplicationListener 置为 true。
+supportedApplicationListener: 变量用于表示当前的 Spring 容器是否支持 ApplicationListener，这个值初始为 false。
+在 Spring 容器将自己设置到 ServiceBean 中时，ServiceBean 的 setApplicationContext 方法会检测 Spring 容器是否支持 ApplicationListener。
+若支持，则将 supportedApplicationListener 置为 true。
 
-3. export 方法
-    
-    
+### 导出服务 export 方法
+
 ```
 public synchronized void export() {
     if (provider != null) {
@@ -68,8 +68,11 @@ public synchronized void export() {
     }
 }
 ```
+首先获取export 和 delay 配置，根据export 判断是否要导出服务，
+其次根据 delay 配置判断是否是延迟导出还是需要立即导出。
+对于延迟导出直接使用带有时间的连接池，不管是延迟还是立即导出都会调用doExport方法进行导出操作
 
-4. doExport 方法：配置检查
+### 执行导出逻辑 doExport
 ```
 /**
  - 检测 <dubbo:service> 标签的 interface 属性合法性，不合法则抛出异常
@@ -190,7 +193,12 @@ protected synchronized void doExport() {
     ApplicationModel.initProviderModel(getUniqueServiceName(), providerModel);
 }
 ```
-5. doExportUrls: 通过 loadRegistries 加载注册中心链接，然后再遍历 ProtocolConfig 集合导出每个服务。并在导出服务的过程中，将服务注册到注册中心
+首先进行一些导出服务的检查操作，如：服务是否是否支持导出操作；接口名称是否正常等，
+接着检测 provider、application 等核心配置类对象是否为空，为空则尝试从其他配置获取。
+然后检测各种对象是否为空，为空则新建，或者抛出异常
+最后进行导出url
+
+### doExportUrls: 通过 loadRegistries 加载注册中心链接，然后再遍历 ProtocolConfig 集合导出每个服务。并在导出服务的过程中，将服务注册到注册中心
 ```
 private void doExportUrls() {
     // 加载注册中心链接
@@ -201,7 +209,10 @@ private void doExportUrls() {
     }
 }
 ```
-6.  loadRegistries 加载注册中心链接
+首先加载注册中心链接，
+接着遍历每个协议，并在每个协议下导出服务
+
+###  loadRegistries 加载注册中心链接
 ```
 /**
  - 1. 检测是否存在注册中心配置类，不存在则抛出异常
@@ -286,7 +297,10 @@ protected List<URL> loadRegistries(boolean provider) {
     return registryList;
 }
 ```
-7. 组装 URL
+首先检测是否存在注册中心配置类，不存在则抛出异常，
+接着遍历配置的注册中心配置，处理address，然后构造一个 URL 列表并返回
+
+### 组装 URL
 ```
 private void doExportUrlsFor1Protocol(P
         rotocolConfig protocolConfig, List<URL> registryURLs) {
@@ -384,7 +398,11 @@ private void doExportUrlsFor1Protocol(P
     // 省略无关代码
 }
 ```
-8. 检测 <dubbo:method> 标签中的配置信息，并将相关配置添加到 map 中
+首先根据配置组装一个map对象，对象包括side、版本、时间戳以及进程号等信息，
+接着根据map及host 和 port 组装一个URL对象。
+
+**检测 <dubbo:method> 标签中的配置信息，并将相关配置添加到 map 中**
+
 ```
 private void doExportUrlsFor1Protocol(
         ProtocolConfig protocolConfig, List<URL> registryURLs) {
@@ -397,7 +415,7 @@ private void doExportUrlsFor1Protocol(
             // 比如存储 <dubbo:method name="sayHello" retries="2"> 对应的 MethodConfig，
             // 键 = sayHello.retries，map = {"sayHello.retries": 2, "xxx": "yyy"}
             appendParameters(map, method, method.getName());
-            // ???? 
+            // ????
             String retryKey = method.getName() + ".retry";
             if (map.containsKey(retryKey)) {
                 String retryValue = map.remove(retryKey);
@@ -500,7 +518,8 @@ for (遍历 ArgumentConfig 列表) {
     }
 }
 ```
-9. 导出 Dubbo 服务
+
+**导出 Dubbo 服务**
 ```
 private void doExportUrlsFor1Protocol(
         ProtocolConfig protocolConfig, List<URL> registryURLs) {
@@ -562,12 +581,16 @@ private void doExportUrlsFor1Protocol(
     this.urls.add(url);
 }
 ```
-10. Invoker 创建过程
+首先加载 ConfiguratorFactory，并生成 Configurator 实例，然后通过实例配置 url，
+接着根据url的 SCOPE_KEY 属性判断是导出到本地还是远程。
+对于远程服务的导出，首先会为服务提供类(ref)生成 Invoker，接着导出服务，并生成 Exporter
+
+### Invoker 创建过程
 
 Invoker 是实体域，它是 Dubbo 的核心模型，其它模型都向它靠扰，或转换成它，它代表一个可执行体，可向它发起 invoke 调用，它有可能是一个本地的实现，也可能是一个远程的实现，也可能一个集群实现。
 
 Invoker 是由 ProxyFactory 创建而来，Dubbo 默认的 ProxyFactory 实现类是 JavassistProxyFactory
-    
+
 ```
 public <T> Invoker<T> getInvoker(T proxy, Class<T> type, URL url) {
     // 为目标类创建 Wrapper
@@ -594,8 +617,10 @@ public <T> Invoker<T> getInvoker(T proxy, Class<T> type, URL url) {
     };
 }
 ```
+首先根据目标类的class对象创建 Wrapper 实例，
+接着创建匿名 Invoker 类对象，并实现 doInvoke 方法。
 
-11. 创建 Wrapper 实例
+**获取 Wrapper 实例**
 ```
 public static Wrapper getWrapper(Class<?> c) {
     while (ClassGenerator.isDynamicClass(c))
@@ -614,7 +639,11 @@ public static Wrapper getWrapper(Class<?> c) {
     }
     return ret;
 }
+```
+首先从缓存中获取 Wrapper 实例，获取不到则创建 Wrapper并写入缓存
 
+**创建 Wrapper**
+```
 private static Wrapper makeWrapper(Class<?> c) {
     // 检测 c 是否为基本类型，若是则抛出异常
     if (c.isPrimitive())
@@ -645,21 +674,21 @@ private static Wrapper makeWrapper(Class<?> c) {
         .append(name)
         .append(" w; try{ w = ((")
         .append(name)
-        .append(")$1); }catch(Throwable e){ throw new 
+        .append(")$1); }catch(Throwable e){ throw new
             IllegalArgumentException(e); }");
 
     c2
         .append(name)
         .append(" w; try{ w = ((")
         .append(name)
-        .append(")$1); }catch(Throwable e){ throw new 
+        .append(")$1); }catch(Throwable e){ throw new
             IllegalArgumentException(e); }");
 
     c3
         .append(name)
         .append(" w; try{ w = ((")
         .append(name)
-        .append(")$1); }catch(Throwable e){ throw new 
+        .append(")$1); }catch(Throwable e){ throw new
             IllegalArgumentException(e); }");
 
     // pts 用于存储成员变量名和类型
@@ -960,8 +989,8 @@ private static Wrapper makeWrapper(Class<?> c) {
     }
 }
 ```
- 
-12. 生成代码
+
+**生成代码示例**
 ```
 public class XXXXProxy {
     public static String[] pns;
@@ -1029,7 +1058,7 @@ public class XXXXProxy {
 }
 ```
 
-13. 导出服务到本地
+### 导出服务到本地
 ```
 /**
  - 首先根据 URL 协议头决定是否导出服务。
@@ -1056,7 +1085,10 @@ private void exportLocal(URL url) {
     }
 }
 ```
-14. 使用 InjvmProtocol 的 export 导出AbstractProxyInvoker到本地
+首先根据URL 的协议头是否等于injvm判断服务是否已经导出到本地，如果未导出设置协议头为 injvm，
+然后创建 Invoker，并导出服务
+
+**使用 InjvmProtocol 的 export 导出AbstractProxyInvoker到本地**
 ```
 public <T> Exporter<T> export(Invoker<T> invoker) throws RpcException {
     // 创建 InjvmExporter
@@ -1066,9 +1098,8 @@ public <T> Exporter<T> export(Invoker<T> invoker) throws RpcException {
 }
 ```
 
-15. 导出服务到远程
+### 导出服务到远程
 
-    服务导出逻辑
 ```
 /**
  - 1. 调用 doLocalExport 导出服务
@@ -1133,9 +1164,9 @@ public <T> Exporter<T> export(final Invoker<T> originInvoker)
             overrideSubscribeUrl,
             registeredProviderUrl);
 }
-
-doLocalExport 导出服务
-
+```
+**doLocalExport 导出服务**
+```
 private <T> ExporterChangeableWrapper<T> doLocalExport(
         final Invoker<T> originInvoker) {
     String key = getCacheKey(originInvoker);
@@ -1162,9 +1193,9 @@ private <T> ExporterChangeableWrapper<T> doLocalExport(
     }
     return exporter;
 }
-
-DubboProtocol export 方法
-
+```
+**DubboProtocol export 方法**
+```
 public <T> Exporter<T> export(Invoker<T> invoker) throws RpcException {
     URL url = invoker.getUrl();
 
@@ -1198,7 +1229,10 @@ public <T> Exporter<T> export(Invoker<T> invoker) throws RpcException {
     optimizeSerialization(url);
     return exporter;
 }
+```
 
+**打开服务**
+```
 /**
  - 打开服务
  */
@@ -1218,7 +1252,9 @@ private void openServer(URL url) {
         }
     }
 }
+```
 
+```
 /**
  - 创建服务器实例
  - 第一是检测是否存在 server 参数所代表的 Transporter 拓展，不存在则抛出异常。
@@ -1274,7 +1310,9 @@ private ExchangeServer createServer(URL url) {
     }
     return server;
 }
+```
 
+```
 public static ExchangeServer bind(URL url, ExchangeHandler handler)
         throws RemotingException {
     if (url == null) {
@@ -1288,7 +1326,10 @@ public static ExchangeServer bind(URL url, ExchangeHandler handler)
     // 紧接着调用 HeaderExchanger 的 bind 方法创建 ExchangeServer 实例
     return getExchanger(url).bind(url, handler);
 }
+```
 
+
+```
 public ExchangeServer bind(URL url, ExchangeHandler handler)
         throws RemotingException {
     // 创建 HeaderExchangeServer 实例，该方法包含了多个逻辑，分别如下：
@@ -1303,7 +1344,9 @@ public ExchangeServer bind(URL url, ExchangeHandler handler)
                     new DecodeHandler(
                         new HeaderExchangeHandler(handler))));
 }
+```
 
+```
 public static Server bind(URL url, ChannelHandler... handlers)
         throws RemotingException {
     if (url == null) {
@@ -1322,16 +1365,20 @@ public static Server bind(URL url, ChannelHandler... handlers)
     // 获取自适应 Transporter 实例，并调用实例方法
     return getTransporter().bind(url, handler);
 }
+```
 
 getTransporter() 方法获取的 Transporter 是在运行时动态创建的，类名为 TransporterAdaptive，也就是自适应拓展类。
 TransporterAdaptive 会在运行时根据传入的 URL 参数决定加载什么类型的 Transporter，默认为 NettyTransporter。
 
+```
 public Server bind(URL url, ChannelHandler listener)
         throws RemotingException {
     // 创建 NettyServer
     return new NettyServer(url, listener);
 }
+```
 
+```
 public class NettyServer extends AbstractServer implements Server {
     public NettyServer(URL url, ChannelHandler handler)
             throws RemotingException {
@@ -1342,8 +1389,9 @@ public class NettyServer extends AbstractServer implements Server {
                 ExecutorUtil.setThreadName(url, SERVER_THREAD_POOL_NAME)));
     }
 }
+```
 
-
+```
 public abstract class AbstractServer extends AbstractEndpoint implements Server {
     public AbstractServer(URL url, ChannelHandler handler)
             throws RemotingException {
@@ -1396,7 +1444,9 @@ public abstract class AbstractServer extends AbstractEndpoint implements Server 
 
     protected abstract void doClose() throws Throwable;
 }
+```
 
+```
 protected void doOpen() throws Throwable {
     NettyHelper.setNettyLoggerFactory();
     // 创建 boss 和 worker 线程池
@@ -1439,8 +1489,9 @@ protected void doOpen() throws Throwable {
     channel = bootstrap.bind(getBindAddress());
 }
 ```
-16. 服务注册
-```    
+
+### 服务注册
+```
 public <T> Exporter<T> export(final Invoker<T> originInvoker)
         throws RpcException {
 
@@ -1467,7 +1518,10 @@ public <T> Exporter<T> export(final Invoker<T> originInvoker)
 
     // 省略部分代码
 }
+```
 
+**注册服务**
+```
 /**
  - 第一步是获取注册中心实例，第二步是向注册中心注册服务
  */
@@ -1477,9 +1531,10 @@ public void register(URL registryUrl, URL registedProviderUrl) {
     // 注册服务
     registry.register(registedProviderUrl);
 }
+```
 
-AbstractRegistryFactory 中创建注册中心
-
+**获取注册中心实例**
+```
 public Registry getRegistry(URL url) {
     url =
         url
@@ -1507,7 +1562,10 @@ public Registry getRegistry(URL url) {
         LOCK.unlock();
     }
 }
+```
 
+**创建 Registry 实例**
+```
 protected abstract Registry createRegistry(URL url);
 
 public class ZookeeperRegistryFactory extends AbstractRegistryFactory {
@@ -1555,14 +1613,19 @@ public class ZookeeperRegistryFactory extends AbstractRegistryFactory {
             }
         });
     }
+}
+```
 
-Zookeeper 客户端的创建过程
-
+**Zookeeper 客户端的创建过程**
+```
 public ZookeeperClient connect(URL url) {
     // 创建 CuratorZookeeperClient
     return new CuratorZookeeperClient(url);
 }
+```
 
+**Curator模式创建ZookeeperClient**
+```
 public class CuratorZookeeperClient
         extends AbstractZookeeperClient<CuratorWatcher> {
 
@@ -1618,9 +1681,11 @@ public class CuratorZookeeperClient
         }
     }
 }
+```
 
-FailbackRegistry 抽象类注册register(URL)
-
+**注册register(URL)**
+```
+// FailbackRegistry
 public void register(URL url) {
     super.register(url);
     failedRegistered.remove(url);
@@ -1653,12 +1718,11 @@ public void register(URL url) {
         failedRegistered.add(url);
     }
 }
-
-protected abstract void doRegister(URL url);
+```
 
 ZookeeperRegistry 在 doRegister 中调用了 Zookeeper 客户端创建服务节点。
 节点路径由 toUrlPath 方法生成
-
+```
 protected void doRegister(URL url) {
     try {
         // 通过 Zookeeper 客户端创建节点，节点路径由 toUrlPath 方法生成，路径格式如下:
@@ -1674,9 +1738,9 @@ protected void doRegister(URL url) {
         throw new RpcException("Failed to register...");
     }
 }
-
-递归创建节点
-
+```
+**递归创建节点**
+```
 public void create(String path, boolean ephemeral) {
     if (!ephemeral) {
         // 如果要创建的节点类型非临时节点，那么这里要检测节点是否存在
@@ -1696,4 +1760,4 @@ public void create(String path, boolean ephemeral) {
         createPersistent(path);
     }
 }
-   ```
+```
