@@ -215,7 +215,7 @@ typedef struct zskiplist {
 ```
 
 如下图所示跳跃表：
-![6d0070da9aa169bec3b27fc58224c69e.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p439)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/1C204298-99A8-4F0E-AA04-2D3ACFD99BE9.png)
 
 ## 整数集合
 
@@ -232,7 +232,7 @@ typedef struct intset {
     int8_t contents[];
 } intset;
 ```
-![d474e4fc72a2910b5e4372e689eeb905.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p440)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Redis%20%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/1CF31740-121D-482D-AE95-1DD04E7EFBBD.png)
 
 
 ### 升级
