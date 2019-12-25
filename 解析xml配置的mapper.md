@@ -238,7 +238,7 @@ public Cache useNewCache(Class<? extends Cache> typeClass,
 ```
 
 cache构建模式的分析
-![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E8%A7%A3%E6%9E%90xml%E9%85%8D%E7%BD%AE%E7%9A%84mapper/cachebuilder.png)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E8%A7%A3%E6%9E%90xml%E9%85%8D%E7%BD%AE%E7%9A%84mapper/XMLBuilder.png)
 
 构建Cache 实例
 ```
