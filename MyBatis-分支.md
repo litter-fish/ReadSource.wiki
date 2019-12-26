@@ -2,3 +2,4 @@
 * [MyBatis 解析mybatis-config.xml配置文件](https://github.com/litter-fish/ReadSource/wiki/MyBatis-%E8%A7%A3%E6%9E%90mybatis-config.xml%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6)
 * [MyBatis 解析xml配置的mapper](https://github.com/litter-fish/ReadSource/wiki/MyBatis-%E8%A7%A3%E6%9E%90xml%E9%85%8D%E7%BD%AE%E7%9A%84mapper)
 * [MyBatis 解析CRUD语句](https://github.com/litter-fish/ReadSource/wiki/MyBatis-%E8%A7%A3%E6%9E%90CRUD%E8%AF%AD%E5%8F%A5)
+* [MyBatis 面试题](https://github.com/litter-fish/ReadSource/wiki/MyBatis-%E9%9D%A2%E8%AF%95%E9%A2%98)
