@@ -1,8 +1,8 @@
 ### MyBatis 解析CRUD语句解析时序图
-![07e67fe87fadd2351801b17396eba256.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p563)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E8%A7%A3%E6%9E%90CRUD%E8%AF%AD%E5%8F%A5/MyBatis%20%E8%A7%A3%E6%9E%90CRUD%E8%AF%AD%E5%8F%A5%E8%A7%A3%E6%9E%90%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
 
 ### 解析CRUD语句
-![0e8551127fef71ad3f7689ae66df4006.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p97)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E8%A7%A3%E6%9E%90CRUD%E8%AF%AD%E5%8F%A5/ae41b10f830691063e33601dde8e15e2313.jpg)
 
 ### 解析映射插入、查询、更新、删除语句
 ```
@@ -310,7 +310,7 @@ private void parseSelectKeyNode(String id, XNode nodeToHandle, Class<?> paramete
 ### 创建SqlSource
 
 使用语言驱动器XMLLanguageDriver解析SQL主体
-![1c34a1f419f1c7115950f6ea2f489054.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p98)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E8%A7%A3%E6%9E%90CRUD%E8%AF%AD%E5%8F%A5/ae41b10f830691063e33601dde8e15e2313_2.jpg)
 
 **默认使用：XMLLanguageDriver**
 ```
@@ -365,7 +365,7 @@ public SqlSource parseScriptNode() {
 **判断是否是动态的语句**
 
 isDynamic解析时序图：
-![bde0b45f10182a1751b91ca992d6e242.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p564)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E8%A7%A3%E6%9E%90CRUD%E8%AF%AD%E5%8F%A5/isDynamic%E8%A7%A3%E6%9E%90%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
 
 最后一步的handleToken其实调用的是子类DynamicCheckerTokenParser中的实现，即设置isDynamic标识为true
 ```
@@ -435,11 +435,10 @@ protected MixedSqlNode parseDynamicTags(XNode node) {
 ```
 
 动态节点类型
-![cb9ca30f8689d3cb9186ed6c7a061048.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p101)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E8%A7%A3%E6%9E%90CRUD%E8%AF%AD%E5%8F%A5/sqlNode.png)
 
 节点类型解析器
-![e256bcbdde278d14e91e7a01f5243237.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p99)
-
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E8%A7%A3%E6%9E%90CRUD%E8%AF%AD%E5%8F%A5/ae41b10f830691063e33601dde8e15e2313_1.jpg)
 **if标签的解析**
 ```
 // --XMLScriptBuilder
@@ -583,7 +582,7 @@ private class ForEachHandler implements NodeHandler {
 
 SqlSource是XML文件或者注解方法中映射语句的实现时表示，通过SqlSourceBuilder.parse()方法创建，SqlSourceBuilder中符号解析器将mybatis中的查询参数#{}转换为?，并记录了参数的顺序。
 SqlSouce类型
-![1d0bf1d299d4e269f23215c861c53b97.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p100)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E8%A7%A3%E6%9E%90CRUD%E8%AF%AD%E5%8F%A5/ae41b10f830691063e33601dde8e15e2313_3.jpg)
 
 StaticSqlSource：最终静态SQL语句的封装,其他类型的SqlSource最终都委托给StaticSqlSource。
 RawSqlSource：原始静态SQL语句的封装,在加载时就已经确定了SQL语句,没有、等动态标签和${} SQL拼接,比动态SQL语句要快,因为不需要运行时解析SQL节点。
@@ -593,7 +592,7 @@ ProviderSqlSource：当SQL语句通过指定的类和方法获取时(使用@XXXP
 **如果sql语句被检测到是一个非动态的语句，则会创建一个RawSqlSource对象，RawSqlSource也是通过DynamicSqlSource创建**
 
 首先查询RawSqlSource解析时序图：
-![4d9a29393729adf571d9f83232a6ff86.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p565)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E8%A7%A3%E6%9E%90CRUD%E8%AF%AD%E5%8F%A5/RawSqlSource%E8%A7%A3%E6%9E%90%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
 
 同样handleToken方法也是调用TokenHandler子类ParameterMappingTokenHandler的handleToken方法
 ```
@@ -804,10 +803,10 @@ public MappedStatement addMappedStatement(
 至此crud解析结束
 
 最终解析mapper文件解析完成后的MappedStatement列表
-![3ccf159d35bd1818e6b48ec8d49845b4.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p102)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E8%A7%A3%E6%9E%90CRUD%E8%AF%AD%E5%8F%A5/MappedStatements.PNG)
 
 具体的MappedStatement对象
-![32f376b67d5c16c43cc2e3e4ec63ea6f.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p103)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E8%A7%A3%E6%9E%90CRUD%E8%AF%AD%E5%8F%A5/MappedStatement.PNG)
 
 
 
