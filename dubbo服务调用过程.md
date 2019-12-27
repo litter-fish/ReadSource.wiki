@@ -2,14 +2,14 @@
 
 ![](http://dubbo.apache.org/docs/zh-cn/source_code_guide/sources/images/send-request-process.jpg)
 
-**远程调用请求的发送与接收过程**
+### 远程调用请求的发送与接收过程
 
-发送方处理
+**发送方处理**
 
 1. 首先服务消费者通过代理对象 Proxy 发起远程调用，
 2. 接着通过网络客户端 Client 将编码后的请求发送给服务提供方的网络层上，也就是 Server。
 
-接收方处理
+**接收方处理**
 
 1. 首先要做的事情是对数据包进行解码。
 2. 然后将解码后的请求发送至分发器 Dispatcher，
@@ -24,16 +24,18 @@ Dubbo 数据包结构
 **格式说明：**
 ```
 偏移量(Bit)         字段                  取值
-0 ~ 7           魔数高位            0xda00
-8 ~ 15          魔数低位            0xbb
-  16            数据包类型          0 - Response, 1 - Request
-  17            调用方式            仅在第16位被设为1的情况下有效，
+0 ~ 7           魔数高位             0xda00
+8 ~ 15          魔数低位             0xbb
+  16            数据包类型            0 - Response,
+                                    1 - Request
+
+  17            调用方式             仅在第16位被设为1的情况下有效，
                                     0 - 单向调用，1 - 双向调用
 
   18            事件标识             0 - 当前数据包是请求或响应包，
                                     1 - 当前数据包是心跳包
 
-19 ~ 23         序列化器编号         2 - Hessian2Serialization
+19 ~ 23         序列化器编号          2 - Hessian2Serialization
                                     3 - JavaSerialization
                                     4 - CompactedJavaSerialization
                                     6 - FastJsonSerialization
@@ -41,7 +43,7 @@ Dubbo 数据包结构
                                     8 - KryoSerialization
                                     9 - FstSerialization
 
-24 ~ 31         状态                20 - OK
+24 ~ 31         状态                 20 - OK
                                     30 - CLIENT_TIMEOUT
                                     31 - SERVER_TIMEOUT
                                     40 - BAD_REQUEST
@@ -135,7 +137,6 @@ public class proxy0 implements ClassGenerator.DC, EchoService, DemoService {
 ### 调用 InvocationHandler 实现类的 invoke 方法得到调用结果
 ```
 // InvokerInvocationHandler
-@Override
 public Object invoke(Object proxy, Method method, Object[] args)
         throws Throwable {
     String methodName = method.getName();
@@ -205,191 +206,231 @@ public Result invoke(Invocation invocation) throws RpcException {
 }
 ```
 
+### 直接调用其他 Invoker 对象的 invoke 方法
+```
+// com/alibaba/dubbo/rpc/cluster/support/AbstractClusterInvoker.java
+public Result invoke(final Invocation invocation) throws RpcException {
+    checkWhetherDestroyed();
+    LoadBalance loadbalance = null;
+
+    // 绑定 attachments 到 invocation
+    Map<String, String> contextAttachments = RpcContext.getContext().getAttachments();
+    if (contextAttachments != null && contextAttachments.size() != 0) {
+        ((RpcInvocation) invocation).addAttachments(contextAttachments);
+    }
+    // 获取符合条件的所有 invoker
+    List<Invoker<T>> invokers = list(invocation);
+    if (invokers != null && !invokers.isEmpty()) {
+        loadbalance = ExtensionLoader.getExtensionLoader(LoadBalance.class).getExtension(invokers.get(0).getUrl()
+                .getMethodParameter(RpcUtils.getMethodName(invocation), Constants.LOADBALANCE_KEY, Constants.DEFAULT_LOADBALANCE));
+    }
+    RpcUtils.attachInvocationIdIfAsync(getUrl(), invocation);
+    // 调用集群容错处理逻辑
+    return doInvoke(invocation, invokers, loadbalance);
+}
+```
+
+### 调用集群容错处理逻辑
+```
+public Result doInvoke(Invocation invocation,
+        final List<Invoker<T>> invokers, LoadBalance loadbalance)
+            throws RpcException {
+    List<Invoker<T>> copyinvokers = invokers;
+    // 检查invokers
+    checkInvokers(copyinvokers, invocation);
+    // 获取失败是重新尝试调用的次数
+    int len = getUrl().getMethodParameter(invocation.getMethodName(), Constants.RETRIES_KEY, Constants.DEFAULT_RETRIES) + 1;
+    if (len <= 0) {
+        len = 1;
+    }
+    // retry loop.
+    RpcException le = null; // last exception.
+    List<Invoker<T>> invoked = new ArrayList<Invoker<T>>(copyinvokers.size()); // invoked invokers.
+    Set<String> providers = new HashSet<String>(len);
+    for (int i = 0; i < len; i++) {
+        // 重新尝试调用之前，需要重新获取invoker列表，如果invoker发生了变更
+        if (i > 0) {
+            checkWhetherDestroyed();
+            copyinvokers = list(invocation);
+            // check again
+            checkInvokers(copyinvokers, invocation);
+        }
+        // 通过负载均衡算法选择一个Invoker
+        Invoker<T> invoker = select(loadbalance,
+            invocation, copyinvokers, invoked);
+        // 加入一般调用Invoker列表中，下次重新选择Invoker的时候，如果选择了需要重新再次选
+        invoked.add(invoker);
+        RpcContext.getContext().setInvokers((List) invoked);
+        try {
+            Result result = invoker.invoke(invocation);
+            if (le != null && logger.isWarnEnabled()) {
+            }
+            return result;
+        } catch (RpcException e) {
+            if (e.isBiz()) { // biz exception.
+                throw e;
+            }
+            le = e;
+        } catch (Throwable e) {
+            le = new RpcException(e.getMessage(), e);
+        } finally {
+            providers.add(invoker.getUrl().getAddress());
+        }
+    }
+    throw new RpcException("......");
+}
+```
+
+### 拦截器的调用
+```
+// com/alibaba/dubbo/rpc/protocol/ProtocolFilterWrapper.java
+private static <T> Invoker<T> buildInvokerChain(
+        final Invoker<T> invoker, String key, String group) {
+    Invoker<T> last = invoker;
+    List<Filter> filters = ExtensionLoader.getExtensionLoader(Filter.class).getActivateExtension(invoker.getUrl(), key, group);
+    if (!filters.isEmpty()) {
+        for (int i = filters.size() - 1; i >= 0; i--) {
+            final Filter filter = filters.get(i);
+            final Invoker<T> next = last;
+            last = new Invoker<T>() {
+
+                // 省略其他方法
+                @Override
+                public Result invoke(Invocation invocation) throws RpcException {
+                    return filter.invoke(next, invocation);
+                }
+               // 省略其他方法
+            };
+        }
+    }
+    return last;
+}
+```
+依次调用拦截器链中的每个拦截器，
+
+### 调用监听器的invoke方法
+```
+// com/alibaba/dubbo/rpc/listener/ListenerInvokerWrapper.java
+public Result invoke(Invocation invocation) throws RpcException {
+    return invoker.invoke(invocation);
+}
+```
+
+### 经过前面集群容错及负载均衡的处理，接着将会调用具体的invoke
+```
+public Result invoke(Invocation inv) throws RpcException {
+    // if invoker is destroyed due to address refresh from registry, let's allow the current invoke to proceed
+    if (destroyed.get()) {
+        logger.warn("");
+    }
+
+    RpcInvocation invocation = (RpcInvocation) inv;
+    invocation.setInvoker(this);
+    if (attachment != null && attachment.size() > 0) {
+        invocation.addAttachmentsIfAbsent(attachment);
+    }
+    Map<String, String> contextAttachments = RpcContext.getContext().getAttachments();
+    if (contextAttachments != null && contextAttachments.size() != 0) {
+        // 为何处理？？？
+        invocation.addAttachments(contextAttachments);
+    }
+    if (getUrl().getMethodParameter(invocation.getMethodName(), Constants.ASYNC_KEY, false)) {
+        invocation.setAttachment(Constants.ASYNC_KEY, Boolean.TRUE.toString());
+    }
+    RpcUtils.attachInvocationIdIfAsync(getUrl(), invocation);
+
+
+    try {
+        return doInvoke(invocation);
+    } catch (InvocationTargetException e) { // biz exception
+        //
+    } catch (RpcException e) {
+        //
+    } catch (Throwable e) {
+        return new RpcResult(e);
+    }
+}
+```
+首先处理attachments，为何要再次处理？？？？，
+接着调用子类的doInvoke方法
+
+### 执行invoker调用
 AbstractInvoker 类，Dubbo 实现同步和异步调用比较关键的一点就在于由谁调用 ResponseFuture 的 get 方法。同步调用模式下，由框架自身调用 ResponseFuture 的 get 方法。异步调用模式下，则由用户调用该方法
 ```
-public class DubboInvoker<T> extends AbstractInvoker<T> {
-    private final ExchangeClient[] clients;
-    protected Result doInvoke(final Invocation invocation) throws Throwable {
-        RpcInvocation inv = (RpcInvocation) invocation;
-        final String methodName = RpcUtils.getMethodName(invocation);
-        // 设置 path 和 version 到 attachment 中
-        inv.setAttachment(Constants.PATH_KEY, getUrl().getPath());
-        inv.setAttachment(Constants.VERSION_KEY, version);
+// DubboInvoker
+protected Result doInvoke(final Invocation invocation) throws Throwable {
+    RpcInvocation inv = (RpcInvocation) invocation;
+    final String methodName = RpcUtils.getMethodName(invocation);
+    // 设置 path 和 version 到 attachment 中
+    inv.setAttachment(Constants.PATH_KEY, getUrl().getPath());
+    inv.setAttachment(Constants.VERSION_KEY, version);
 
-        ExchangeClient currentClient;
-        if (clients.length == 1) {
-            // 从 clients 数组中获取 ExchangeClient
-            currentClient = clients[0];
-        } else {
-            currentClient =
-                clients[index.getAndIncrement() % clients.length];
-        }
-        try {
-            // 获取异步配置
-            boolean isAsync = RpcUtils.isAsync(getUrl(), invocation);
-            // isOneway 为 true，表示“单向”通信
-            boolean isOneway = RpcUtils.isOneway(getUrl(), invocation);
-            int timeout =
+    ExchangeClient currentClient;
+    if (clients.length == 1) {
+        // 从 clients 数组中获取 ExchangeClient
+        currentClient = clients[0];
+    } else {
+        currentClient =
+            clients[index.getAndIncrement() % clients.length];
+    }
+    try {
+        // 获取异步配置
+        boolean isAsync = RpcUtils.isAsync(getUrl(), invocation);
+        // isOneway 为 true，表示“单向”通信
+        boolean isOneway = RpcUtils.isOneway(getUrl(), invocation);
+        int timeout =
+                getUrl()
+                .getMethodParameter(
+                        methodName,
+                        Constants.TIMEOUT_KEY,
+                        Constants.DEFAULT_TIMEOUT);
+
+        // 异步无返回值
+        if (isOneway) {
+            boolean isSent =
                     getUrl()
                     .getMethodParameter(
-                            methodName,
-                            Constants.TIMEOUT_KEY,
-                            Constants.DEFAULT_TIMEOUT);
-
-            // 异步无返回值
-            if (isOneway) {
-                boolean isSent =
-                        getUrl()
-                        .getMethodParameter(
-                            methodName,
-                            Constants.SENT_KEY,
-                            false);
-                // 发送请求
-                currentClient.send(inv, isSent);
-                // 设置上下文中的 future 字段为 null
-                RpcContext.getContext().setFuture(null);
-                // 返回一个空的 RpcResult
-                return new RpcResult();
-            }
-
-            // 异步有返回值
-            else if (isAsync) {
-                // 发送请求，并得到一个 ResponseFuture 实例
-                ResponseFuture future =
-                    currentClient.request(inv, timeout);
-                // 设置 future 到上下文中
-                RpcContext
-                    .getContext()
-                    .setFuture(new FutureAdapter<Object>(future));
-                // 暂时返回一个空结果
-                return new RpcResult();
-            }
-
-            // 同步调用
-            else {
-                RpcContext.getContext().setFuture(null);
-                // 发送请求，得到一个 ResponseFuture 实例，并调用该实例的 get 方法进行等待
-                return (Result) currentClient
-                    .request(inv, timeout)
-                    .get();
-            }
-        } catch (TimeoutException e) {
-            throw new RpcException(..., "Invoke remote method timeout....");
-        } catch (RemotingException e) {
-            throw new RpcException(..., "Failed to invoke remote method: ...");
+                        methodName,
+                        Constants.SENT_KEY,
+                        false);
+            // 发送请求
+            currentClient.send(inv, isSent);
+            // 设置上下文中的 future 字段为 null
+            RpcContext.getContext().setFuture(null);
+            // 返回一个空的 RpcResult
+            return new RpcResult();
         }
+
+        // 异步有返回值
+        else if (isAsync) {
+            // 发送请求，并得到一个 ResponseFuture 实例
+            ResponseFuture future =
+                currentClient.request(inv, timeout);
+            // 设置 future 到上下文中
+            RpcContext
+                .getContext()
+                .setFuture(new FutureAdapter<Object>(future));
+            // 暂时返回一个空结果
+            return new RpcResult();
+        }
+
+        // 同步调用
+        else {
+            RpcContext.getContext().setFuture(null);
+            // 发送请求，得到一个 ResponseFuture 实例，并调用该实例的 get 方法进行等待
+            return (Result) currentClient
+                .request(inv, timeout)
+                .get();
+        }
+    } catch (TimeoutException e) {
+        throw new RpcException(..., "Invoke remote method timeout....");
+    } catch (RemotingException e) {
+        throw new RpcException(..., "Failed to invoke remote method: ...");
     }
-    // 省略其他方法
 }
 ```
 
 
-ResponseFuture 接口的默认实现DefaultFuture
-```
-public class DefaultFuture implements ResponseFuture {
-
-    private static final Map<Long, Channel> CHANNELS =
-            new ConcurrentHashMap<Long, Channel>();
-
-    private static final Map<Long, DefaultFuture> FUTURES =
-            new ConcurrentHashMap<Long, DefaultFuture>();
-    private final long id;
-    private final Channel channel;
-    private final Request request;
-    private final int timeout;
-    private final Lock lock = new ReentrantLock();
-    private final Condition done = lock.newCondition();
-    private volatile Response response;
-
-    public DefaultFuture(Channel channel, Request request, int timeout) {
-        this.channel = channel;
-        this.request = request;
-        // 获取请求 id，这个 id 很重要，后面还会见到
-        this.id = request.getId();
-        this.timeout =
-            timeout > 0
-            ? timeout
-            : channel
-                .getUrl()
-                .getPositiveParameter(
-                    Constants.TIMEOUT_KEY, Constants.DEFAULT_TIMEOUT);
-        // 存储 <requestId, DefaultFuture> 映射关系到 FUTURES 中
-        FUTURES.put(id, this);
-        CHANNELS.put(id, channel);
-    }
-
-    @Override
-    public Object get() throws RemotingException {
-        return get(timeout);
-    }
-
-    @Override
-    public Object get(int timeout) throws RemotingException {
-        if (timeout <= 0) {
-            timeout = Constants.DEFAULT_TIMEOUT;
-        }
-
-        // 检测服务提供方是否成功返回了调用结果
-        if (!isDone()) {
-            long start = System.currentTimeMillis();
-            lock.lock();
-            try {
-                // 循环检测服务提供方是否成功返回了调用结果
-                while (!isDone()) {
-                    // 如果调用结果尚未返回，这里等待一段时间
-                    done.await(timeout, TimeUnit.MILLISECONDS);
-                    // 如果调用结果成功返回，或等待超时，此时跳出 while 循环，执行后续的逻辑
-                    if (isDone() ||
-                        System.currentTimeMillis() - start > timeout) {
-                        break;
-                    }
-                }
-            } catch (InterruptedException e) {
-                throw new RuntimeException(e);
-            } finally {
-                lock.unlock();
-            }
-
-            // 如果调用结果仍未返回，则抛出超时异常
-            if (!isDone()) {
-                throw new TimeoutException(sent > 0, channel, getTimeoutMessage(false));
-            }
-        }
-
-        // 返回调用结果
-        return returnFromResponse();
-    }
-
-    @Override
-    public boolean isDone() {
-        // 通过检测 response 字段为空与否，判断是否收到了调用结果
-        return response != null;
-    }
-    private Object returnFromResponse()
-            throws RemotingException {
-        Response res = response;
-        if (res == null) {
-            throw new IllegalStateException("response cannot be null");
-        }
-
-        // 如果调用结果的状态为 Response.OK，则表示调用过程正常，服务提供方成功返回了调用结果
-        if (res.getStatus() == Response.OK) {
-            return res.getResult();
-        }
-
-        // 抛出异常
-        if (res.getStatus() == Response.CLIENT_TIMEOUT ||
-                res.getStatus() == Response.SERVER_TIMEOUT) {
-            throw new TimeoutException(
-                res.getStatus() == Response.SERVER_TIMEOUT,
-                channel,
-                res.getErrorMessage());
-        }
-        throw new RemotingException(channel, res.getErrorMessage());
-    }
-    // 省略其他方法
-}
-```
 
 ReferenceCountExchangeClient 源码
 ```
@@ -705,6 +746,114 @@ final class NettyChannel extends AbstractChannel {
 }
 ```
 
+### 通过ResponseFuture获取返回调用的结果
+ResponseFuture 接口的默认实现DefaultFuture
+```
+public class DefaultFuture implements ResponseFuture {
+
+    private static final Map<Long, Channel> CHANNELS =
+            new ConcurrentHashMap<Long, Channel>();
+
+    private static final Map<Long, DefaultFuture> FUTURES =
+            new ConcurrentHashMap<Long, DefaultFuture>();
+    private final long id;
+    private final Channel channel;
+    private final Request request;
+    private final int timeout;
+    private final Lock lock = new ReentrantLock();
+    private final Condition done = lock.newCondition();
+    private volatile Response response;
+
+    public DefaultFuture(Channel channel, Request request, int timeout) {
+        this.channel = channel;
+        this.request = request;
+        // 获取请求 id，这个 id 很重要，后面还会见到
+        this.id = request.getId();
+        this.timeout =
+            timeout > 0
+            ? timeout
+            : channel
+                .getUrl()
+                .getPositiveParameter(
+                    Constants.TIMEOUT_KEY, Constants.DEFAULT_TIMEOUT);
+        // 存储 <requestId, DefaultFuture> 映射关系到 FUTURES 中
+        FUTURES.put(id, this);
+        CHANNELS.put(id, channel);
+    }
+
+    @Override
+    public Object get() throws RemotingException {
+        return get(timeout);
+    }
+
+    @Override
+    public Object get(int timeout) throws RemotingException {
+        if (timeout <= 0) {
+            timeout = Constants.DEFAULT_TIMEOUT;
+        }
+
+        // 检测服务提供方是否成功返回了调用结果
+        if (!isDone()) {
+            long start = System.currentTimeMillis();
+            lock.lock();
+            try {
+                // 循环检测服务提供方是否成功返回了调用结果
+                while (!isDone()) {
+                    // 如果调用结果尚未返回，这里等待一段时间
+                    done.await(timeout, TimeUnit.MILLISECONDS);
+                    // 如果调用结果成功返回，或等待超时，此时跳出 while 循环，执行后续的逻辑
+                    if (isDone() ||
+                        System.currentTimeMillis() - start > timeout) {
+                        break;
+                    }
+                }
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            } finally {
+                lock.unlock();
+            }
+
+            // 如果调用结果仍未返回，则抛出超时异常
+            if (!isDone()) {
+                throw new TimeoutException(sent > 0, channel, getTimeoutMessage(false));
+            }
+        }
+
+        // 返回调用结果
+        return returnFromResponse();
+    }
+
+    @Override
+    public boolean isDone() {
+        // 通过检测 response 字段为空与否，判断是否收到了调用结果
+        return response != null;
+    }
+    private Object returnFromResponse()
+            throws RemotingException {
+        Response res = response;
+        if (res == null) {
+            throw new IllegalStateException("response cannot be null");
+        }
+
+        // 如果调用结果的状态为 Response.OK，则表示调用过程正常，服务提供方成功返回了调用结果
+        if (res.getStatus() == Response.OK) {
+            return res.getResult();
+        }
+
+        // 抛出异常
+        if (res.getStatus() == Response.CLIENT_TIMEOUT ||
+                res.getStatus() == Response.SERVER_TIMEOUT) {
+            throw new TimeoutException(
+                res.getStatus() == Response.SERVER_TIMEOUT,
+                channel,
+                res.getErrorMessage());
+        }
+        throw new RemotingException(channel, res.getErrorMessage());
+    }
+    // 省略其他方法
+}
+```
+
 ## 请求编码
 
 ### 消息的一些常量
@@ -830,6 +979,15 @@ protected void encodeRequestData(Channel channel, ObjectOutput out,
 }
 ```
 经过上述对请求的编码处理后，请求经过TCP长连接进行发送，在服务端接收到请求后，netty服务器会先对请求进行解码操作，然后交给服务器进行方法调用。
+
+**总结请求的过程**
+
+1. 请求首先经过降级服务的处理，
+2. 其次根据集群容错方案，选择对应的集群容错处理模式，
+3. 然后根据负载均衡配置，选择一个合适的服务，
+4. 接着经过一系列的Filter及Listener，
+5. 紧接着经过netty对请求进行编码处理，
+6. 最后通过netty客户端发送请求给服务器
 
 ## 数据解码过程
 
@@ -968,85 +1126,81 @@ protected Object decodeBody(Channel channel, InputStream is, byte[] header) thro
 ```
 decodeBody 对部分字段进行了解码，并将解码得到的字段封装到 Request 中
 
-
 反序列化将诸如 path、version、调用方法名、参数列表等信息依次解析出来，并设置到相应的字段中，最终得到一个具有完整调用信息的 DecodeableRpcInvocation 对象。
 
 ```
-public class DecodeableRpcInvocation extends RpcInvocation implements Codec, Decodeable {
-    @Override
-    public Object decode(Channel channel, InputStream input) throws IOException {
-        ObjectInput in = CodecSupport.getSerialization(channel.getUrl(), serializationType)
-                .deserialize(channel.getUrl(), input);
+// DecodeableRpcInvocation
+public Object decode(Channel channel, InputStream input) throws IOException {
+    ObjectInput in = CodecSupport.getSerialization(channel.getUrl(), serializationType)
+            .deserialize(channel.getUrl(), input);
 
-        // 通过反序列化得到 dubbo version，并保存到 attachments 变量中
-        String dubboVersion = in.readUTF();
-        request.setVersion(dubboVersion);
-        setAttachment(Constants.DUBBO_VERSION_KEY, dubboVersion);
+    // 通过反序列化得到 dubbo version，并保存到 attachments 变量中
+    String dubboVersion = in.readUTF();
+    request.setVersion(dubboVersion);
+    setAttachment(Constants.DUBBO_VERSION_KEY, dubboVersion);
 
-        // 通过反序列化得到 path，version，并保存到 attachments 变量中
-        setAttachment(Constants.PATH_KEY, in.readUTF());
-        setAttachment(Constants.VERSION_KEY, in.readUTF());
+    // 通过反序列化得到 path，version，并保存到 attachments 变量中
+    setAttachment(Constants.PATH_KEY, in.readUTF());
+    setAttachment(Constants.VERSION_KEY, in.readUTF());
 
-        // 通过反序列化得到调用方法名
-        setMethodName(in.readUTF());
-        try {
-            Object[] args;
-            Class<?>[] pts;
-            // 通过反序列化得到参数类型字符串，比如 Ljava/lang/String;
-            String desc = in.readUTF();
-            if (desc.length() == 0) {
-                pts = DubboCodec.EMPTY_CLASS_ARRAY;
-                args = DubboCodec.EMPTY_OBJECT_ARRAY;
-            } else {
-                // 将 desc 解析为参数类型数组
-                pts = ReflectUtils.desc2classArray(desc);
-                args = new Object[pts.length];
-                for (int i = 0; i < args.length; i++) {
-                    try {
-                        // 解析运行时参数
-                        args[i] = in.readObject(pts[i]);
-                    } catch (Exception e) {
-                        if (log.isWarnEnabled()) {
-                            log.warn("Decode argument failed: " + e.getMessage(), e);
-                        }
+    // 通过反序列化得到调用方法名
+    setMethodName(in.readUTF());
+    try {
+        Object[] args;
+        Class<?>[] pts;
+        // 通过反序列化得到参数类型字符串，比如 Ljava/lang/String;
+        String desc = in.readUTF();
+        if (desc.length() == 0) {
+            pts = DubboCodec.EMPTY_CLASS_ARRAY;
+            args = DubboCodec.EMPTY_OBJECT_ARRAY;
+        } else {
+            // 将 desc 解析为参数类型数组
+            pts = ReflectUtils.desc2classArray(desc);
+            args = new Object[pts.length];
+            for (int i = 0; i < args.length; i++) {
+                try {
+                    // 解析运行时参数
+                    args[i] = in.readObject(pts[i]);
+                } catch (Exception e) {
+                    if (log.isWarnEnabled()) {
+                        log.warn("Decode argument failed: " + e.getMessage(), e);
                     }
                 }
             }
-            
-            // 设置参数类型数组
-            setParameterTypes(pts);
-
-            // 通过反序列化得到原 attachment 的内容
-            Map<String, String> map = (Map<String, String>) in.readObject(Map.class);
-            if (map != null && map.size() > 0) {
-                Map<String, String> attachment = getAttachments();
-                if (attachment == null) {
-                    attachment = new HashMap<String, String>();
-                }
-                // 将 map 与当前对象中的 attachment 集合进行融合
-                attachment.putAll(map);
-                setAttachments(attachment);
-            }
-            
-            // 对 callback 类型的参数进行处理
-            for (int i = 0; i < args.length; i++) {
-                args[i] = decodeInvocationArgument(channel, this, pts, i, args[i]);
-            }
-
-            // 设置参数列表
-            setArguments(args);
-
-        } catch (ClassNotFoundException e) {
-            throw new IOException(StringUtils.toString("Read invocation data failed.", e));
-        } finally {
-            if (in instanceof Cleanable) {
-                ((Cleanable) in).cleanup();
-            }
         }
-        return this;
+        // 设置参数类型数组
+        setParameterTypes(pts);
+
+        // 通过反序列化得到原 attachment 的内容
+        Map<String, String> map = (Map<String, String>) in.readObject(Map.class);
+        if (map != null && map.size() > 0) {
+            Map<String, String> attachment = getAttachments();
+            if (attachment == null) {
+                attachment = new HashMap<String, String>();
+            }
+            // 将 map 与当前对象中的 attachment 集合进行融合
+            attachment.putAll(map);
+            setAttachments(attachment);
+        }
+        // 对 callback 类型的参数进行处理
+        for (int i = 0; i < args.length; i++) {
+            args[i] = decodeInvocationArgument(channel, this, pts, i, args[i]);
+        }
+
+        // 设置参数列表
+        setArguments(args);
+
+    } catch (ClassNotFoundException e) {
+        throw new IOException(StringUtils.toString("Read invocation data failed.", e));
+    } finally {
+        if (in instanceof Cleanable) {
+            ((Cleanable) in).cleanup();
+        }
     }
+    return this;
 }
 ```
+经过上面对请求的解码操作，接着会将请求交给NettyHandler处理
 
 ## 调用服务
 
@@ -1074,189 +1228,102 @@ ChannelEventRunnable#run()
 
 首先根据一些信息获取 NettyChannel 实例，然后将 NettyChannel 实例以及 Request 对象向下传递
 ```
-@Sharable
-public class NettyHandler extends SimpleChannelHandler {
-    private final Map<String, Channel> channels = new ConcurrentHashMap<String, Channel>();
-
-    private final URL url;
-
-    private final ChannelHandler handler;
-    public NettyHandler(URL url, ChannelHandler handler) {
-        if (url == null) {
-            throw new IllegalArgumentException("url == null");
-        }
-        if (handler == null) {
-            throw new IllegalArgumentException("handler == null");
-        }
-        this.url = url;
-        // 这里的 handler 类型为 NettyServer
-        this.handler = handler;
-    }
-    public void messageReceived(
-            ChannelHandlerContext ctx,
-            MessageEvent e) throws Exception {
-        // 获取 NettyChannel
-        NettyChannel channel =
-                NettyChannel
-                    .getOrAddChannel(ctx.getChannel(), url, handler);
-        try {
-            // 继续向下调用
-            handler.received(channel, e.getMessage());
-        } finally {
-            NettyChannel.removeChannelIfDisconnected(ctx.getChannel());
-        }
+// NettyHandler
+public void messageReceived(
+        ChannelHandlerContext ctx,
+        MessageEvent e) throws Exception {
+    // 获取 NettyChannel
+    NettyChannel channel =
+            NettyChannel
+                .getOrAddChannel(ctx.getChannel(), url, handler);
+    try {
+        // 继续向下调用
+        handler.received(channel, e.getMessage());
+    } finally {
+        NettyChannel.removeChannelIfDisconnected(ctx.getChannel());
     }
 }
 ```
-Dubbo 中的线程派发模型
+请求交个NettyHandler的messageReceived处理后，会先获取 NettyChannel，
+然后会根据配置的线程派发模型进行下一步。
 
-    Dispatcher 就是线程派发器，Dispatcher 真实的职责创建具有线程派发能力的 ChannelHandler，比如 AllChannelHandler、MessageOnlyChannelHandler 和 ExecutionChannelHandler 等，其本身并不具备线程派发能力。Dubbo 支持 5 种不同的线程派发策略
+**Dubbo 中的线程派发模型**
 
-        策略                          用途
-    all         所有消息都派发到线程池，包括请求，响应，连接事件，断开事件等
-    direct      所有消息都不派发到线程池，全部在 IO 线程上直接执行
-    message     只有请求和响应消息派发到线程池，其它消息均在 IO 线程上执行
-    execution   只有请求消息派发到线程池，不含响应。其它消息均在 IO 线程上执行
-    connection  在 IO 线程上，将连接断开事件放入队列，有序逐个执行，
-                其它消息派发到线程池
-
-默认配置下，Dubbo 使用 all 派发策略，即将所有的消息都派发到线程池中
+Dispatcher 就是线程派发器，Dispatcher 真实的职责创建具有线程派发能力的 ChannelHandler，比如 AllChannelHandler、MessageOnlyChannelHandler 和 ExecutionChannelHandler 等，其本身并不具备线程派发能力。
+Dubbo 支持 5 种不同的线程派发策略
 ```
-public class AllChannelHandler extends WrappedChannelHandler {
+    策略                          用途
+all         所有消息都派发到线程池，包括请求，响应，连接事件，断开事件等
+direct      所有消息都不派发到线程池，全部在 IO 线程上直接执行
+message     只有请求和响应消息派发到线程池，其它消息均在 IO 线程上执行
+execution   只有请求消息派发到线程池，不含响应。其它消息均在 IO 线程上执行
+connection  在 IO 线程上，将连接断开事件放入队列，有序逐个执行，
+            其它消息派发到线程池
+```
 
-    public AllChannelHandler(ChannelHandler handler, URL url) {
-        super(handler, url);
-    }
-
-    /** 处理连接事件 */
-    @Override
-    public void connected(Channel channel) throws RemotingException {
-        // 获取线程池
-        ExecutorService cexecutor = getExecutorService();
-        try {
-            // 将连接事件派发到线程池中处理
-            cexecutor.execute(
-                new ChannelEventRunnable(
-                    channel, handler, ChannelState.CONNECTED));
-        } catch (Throwable t) {
-            throw new ExecutionException(..., " error when process connected event .", t);
-        }
-    }
-
-    /** 处理断开事件 */
-    @Override
-    public void disconnected(Channel channel)
-            throws RemotingException {
-        ExecutorService cexecutor = getExecutorService();
-        try {
-            cexecutor.execute(
-                new ChannelEventRunnable(
-                    channel, handler, ChannelState.DISCONNECTED));
-        } catch (Throwable t) {
-            throw new ExecutionException(..., "error when process disconnected event .", t);
-        }
-    }
-
-    /**
-     * 处理请求和响应消息，这里的 message 变量类型可能是 Request，
-     * 也可能是 Response
-     */
-    @Override
-    public void received(Channel channel, Object message)
-            throws RemotingException {
-        ExecutorService cexecutor = getExecutorService();
-        try {
-            // 将请求和响应消息派发到线程池中处理
-            cexecutor.execute(
-                new ChannelEventRunnable(
-                    channel, handler, ChannelState.RECEIVED, message));
-        } catch (Throwable t) {
-            if(
-                message instanceof Request
-                && t instanceof RejectedExecutionException){
-                Request request = (Request)message;
-                // 如果通信方式为双向通信，此时将 Server side ... threadpool is exhausted
-                // 错误信息封装到 Response 中，并返回给服务消费方。
-                if(request.isTwoWay()){
-                    String msg = "Server side(" + url.getIp() + "," + url.getPort()
-                        - ") threadpool is exhausted ,detail msg:" + t.getMessage();
-                    Response response =
-                        new Response(
-                            request.getId(), request.getVersion());
-                    response
-                        .setStatus(
-                            Response.SERVER_THREADPOOL_EXHAUSTED_ERROR);
-                    response.setErrorMessage(msg);
-                    // 返回包含错误信息的 Response 对象
-                    channel.send(response);
-                    return;
-                }
+### 默认配置下，Dubbo 使用 all 派发策略，即将所有的消息都派发到线程池中
+```
+// AllChannelHandler
+/**
+ * 处理请求和响应消息，这里的 message 变量类型可能是 Request，
+ * 也可能是 Response
+ */
+@Override
+public void received(Channel channel, Object message)
+        throws RemotingException {
+    ExecutorService cexecutor = getExecutorService();
+    try {
+        // 将请求和响应消息派发到线程池中处理
+        cexecutor.execute(
+            new ChannelEventRunnable(
+                channel, handler, ChannelState.RECEIVED, message));
+    } catch (Throwable t) {
+        if(
+            message instanceof Request
+            && t instanceof RejectedExecutionException){
+            Request request = (Request)message;
+            // 如果通信方式为双向通信，此时将 Server side ... threadpool is exhausted
+            // 错误信息封装到 Response 中，并返回给服务消费方。
+            if(request.isTwoWay()){
+                String msg = "Server side(" + url.getIp() + "," + url.getPort()
+                    - ") threadpool is exhausted ,detail msg:" + t.getMessage();
+                Response response =
+                    new Response(
+                        request.getId(), request.getVersion());
+                response
+                    .setStatus(
+                        Response.SERVER_THREADPOOL_EXHAUSTED_ERROR);
+                response.setErrorMessage(msg);
+                // 返回包含错误信息的 Response 对象
+                channel.send(response);
+                return;
             }
-            throw new ExecutionException(..., " error when process received event .", t);
         }
-    }
-
-    /** 处理异常信息 */
-    @Override
-    public void caught(Channel channel, Throwable exception)
-            throws RemotingException {
-        ExecutorService cexecutor = getExecutorService();
-        try {
-            cexecutor.execute(
-                new ChannelEventRunnable(
-                    channel, handler, ChannelState.CAUGHT, exception));
-        } catch (Throwable t) {
-            throw new ExecutionException(..., "error when process caught event ...");
-        }
+        throw new ExecutionException(..., " error when process received event .", t);
     }
 }
 ```
+上述逻辑主要是先根据请求创建一个ChannelEventRunnable线程，然后将该线程加入到线程池中。
 
-请求对象会被封装 ChannelEventRunnable
+### 线程对请求任务的处理
 ```
-public class ChannelEventRunnable implements Runnable {
-    private final ChannelHandler handler;
-    private final Channel channel;
-    private final ChannelState state;
-    private final Throwable exception;
-    private final Object message;
-
-    @Override
-    public void run() {
-        // 检测通道状态，对于请求或响应消息，此时 state = RECEIVED
-        if (state == ChannelState.RECEIVED) {
-            try {
-                // 将 channel 和 message 传给 ChannelHandler 对象，进行后续的调用
-                handler.received(channel, message);
-            } catch (Exception e) {
-                logger.warn("... operation error, channel is ... message is ...");
-            }
+// ChannelEventRunnable
+public void run() {
+    // 检测通道状态，对于请求或响应消息，此时 state = RECEIVED
+    if (state == ChannelState.RECEIVED) {
+        try {
+            // 将 channel 和 message 传给 ChannelHandler 对象，进行后续的调用
+            handler.received(channel, message);
+        } catch (Exception e) {
+            logger.warn("... operation error, channel is ... message is ...");
         }
-
-        // 其他消息类型通过 switch 进行处理
-        else {
-            switch (state) {
-            case CONNECTED:
-                try {
-                    handler.connected(channel);
-                } catch (Exception e) {
-                    logger.warn("... operation error, channel is ...");
-                }
-                break;
-            case DISCONNECTED:
-                // ...
-            case SENT:
-                // ...
-            case CAUGHT:
-                // ...
-            default:
-                logger.warn("unknown state: " + state + ", message is " + message);
-            }
-        }
-
     }
+    // 省略一大堆代码
+
 }
 ```
+
+### 派发到线程池中的请求进行解码操作
 
 DecodeHandler 解码处理: 请求解码可在 IO 线程上执行，也可在线程池中执行，这个取决于运行时配置。DecodeHandler 存在的意义就是保证请求或响应对象可在线程池中被解码。
 ```
@@ -1305,112 +1372,96 @@ public class DecodeHandler extends AbstractChannelHandlerDelegate {
 }
 ```
 
-HeaderExchangeHandler
+### 根据请求的类型及通信模式分别处理
 ```
-public class HeaderExchangeHandler implements ChannelHandlerDelegate {
-
-    private final ExchangeHandler handler;
-
-    public HeaderExchangeHandler(ExchangeHandler handler) {
-        if (handler == null) {
-            throw new IllegalArgumentException("handler == null");
-        }
-        this.handler = handler;
-    }
-
-    @Override
-    public void received(Channel channel, Object message)
-            throws RemotingException {
-        channel.setAttribute(
-            KEY_READ_TIMESTAMP, System.currentTimeMillis());
-        ExchangeChannel exchangeChannel =
-            HeaderExchangeChannel
-                .getOrAddChannel(channel);
-        try {
-            // 处理请求对象
-            if (message instanceof Request) {
-                Request request = (Request) message;
-                if (request.isEvent()) {
-                    // 处理事件
-                    handlerEvent(channel, request);
+// HeaderExchangeHandler
+public void received(Channel channel, Object message)
+        throws RemotingException {
+    channel.setAttribute(
+        KEY_READ_TIMESTAMP, System.currentTimeMillis());
+    ExchangeChannel exchangeChannel =
+        HeaderExchangeChannel
+            .getOrAddChannel(channel);
+    try {
+        // 处理请求对象
+        if (message instanceof Request) {
+            Request request = (Request) message;
+            if (request.isEvent()) {
+                // 处理事件
+                handlerEvent(channel, request);
+            }
+            // 处理普通的请求
+            else {
+                // 双向通信
+                /**
+                 * 对于双向通信，HeaderExchangeHandler 首先向后进行调用，得到调用结果。
+                 * 然后将调用结果封装到 Response 对象中，最后再将该对象返回给服务消费方。
+                 * 如果请求不合法，或者调用失败，则将错误信息封装到 Response 对象中，并返回给服务消费方。
+                 */
+                if (request.isTwoWay()) {
+                    // 向后调用服务，并得到调用结果
+                    Response response =
+                        handleRequest(exchangeChannel, request);
+                    // 将调用结果返回给服务消费端
+                    channel.send(response);
                 }
-                // 处理普通的请求
+                // 如果是单向通信，仅向后调用指定服务即可，无需返回调用结果
                 else {
-                    // 双向通信
-                    /**
-                     * 对于双向通信，HeaderExchangeHandler 首先向后进行调用，得到调用结果。
-                     * 然后将调用结果封装到 Response 对象中，最后再将该对象返回给服务消费方。
-                     * 如果请求不合法，或者调用失败，则将错误信息封装到 Response 对象中，并返回给服务消费方。
-                     */
-                    if (request.isTwoWay()) {
-                        // 向后调用服务，并得到调用结果
-                        Response response =
-                            handleRequest(exchangeChannel, request);
-                        // 将调用结果返回给服务消费端
-                        channel.send(response);
-                    }
-                    // 如果是单向通信，仅向后调用指定服务即可，无需返回调用结果
-                    else {
-                        handler
-                            .received(
-                                exchangeChannel, request.getData());
-                    }
+                    handler
+                        .received(
+                            exchangeChannel, request.getData());
                 }
             }
-            // 处理响应对象，服务消费方会执行此处逻辑，后面分析
-            else if (message instanceof Response) {
-                handleResponse(channel, (Response) message);
-            } else if (message instanceof String) {
-                // telnet 相关，忽略
-            } else {
-                handler.received(exchangeChannel, message);
-            }
-        } finally {
-            HeaderExchangeChannel.removeChannelIfDisconnected(channel);
         }
-    }
-
-    Response handleRequest(ExchangeChannel channel, Request req)
-            throws RemotingException {
-        Response res = new Response(req.getId(), req.getVersion());
-        // 检测请求是否合法，不合法则返回状态码为 BAD_REQUEST 的响应
-        if (req.isBroken()) {
-            Object data = req.getData();
-
-            String msg;
-            if (data == null)
-                msg = null;
-            else if
-                (data instanceof Throwable) msg = StringUtils.toString((Throwable) data);
-            else
-                msg = data.toString();
-            res.setErrorMessage("Fail to decode request due to: " + msg);
-            // 设置 BAD_REQUEST 状态
-            res.setStatus(Response.BAD_REQUEST);
-
-            return res;
-        }
-
-        // 获取 data 字段值，也就是 RpcInvocation 对象
-        Object msg = req.getData();
-        try {
-            // 继续向下调用
-            Object result = handler.reply(channel, msg);
-            // 设置 OK 状态码
-            res.setStatus(Response.OK);
-            // 设置调用结果
-            res.setResult(result);
-        } catch (Throwable e) {
-            // 若调用过程出现异常，则设置 SERVICE_ERROR，表示服务端异常
-            res.setStatus(Response.SERVICE_ERROR);
-            res.setErrorMessage(StringUtils.toString(e));
-        }
-        return res;
+        // 处理响应对象，服务消费方会执行此处逻辑，后面分析
+    } finally {
+        HeaderExchangeChannel.removeChannelIfDisconnected(channel);
     }
 }
 ```
 
-handler为 DubboProtocol 类中的匿名类的实例
+### 双向通信
+```
+Response handleRequest(ExchangeChannel channel, Request req)
+        throws RemotingException {
+    Response res = new Response(req.getId(), req.getVersion());
+    // 检测请求是否合法，不合法则返回状态码为 BAD_REQUEST 的响应
+    if (req.isBroken()) {
+        Object data = req.getData();
+
+        String msg;
+        if (data == null)
+            msg = null;
+        else if
+            (data instanceof Throwable) msg = StringUtils.toString((Throwable) data);
+        else
+            msg = data.toString();
+        res.setErrorMessage("Fail to decode request due to: " + msg);
+        // 设置 BAD_REQUEST 状态
+        res.setStatus(Response.BAD_REQUEST);
+
+        return res;
+    }
+
+    // 获取 data 字段值，也就是 RpcInvocation 对象
+    Object msg = req.getData();
+    try {
+        // 继续向下调用
+        Object result = handler.reply(channel, msg);
+        // 设置 OK 状态码
+        res.setStatus(Response.OK);
+        // 设置调用结果
+        res.setResult(result);
+    } catch (Throwable e) {
+        // 若调用过程出现异常，则设置 SERVICE_ERROR，表示服务端异常
+        res.setStatus(Response.SERVICE_ERROR);
+        res.setErrorMessage(StringUtils.toString(e));
+    }
+    return res;
+}
+```
+
+### handler为 DubboProtocol 类中的匿名类的实例
 ```
 public class DubboProtocol extends AbstractProtocol {
 
@@ -1476,69 +1527,45 @@ public class DubboProtocol extends AbstractProtocol {
 }
 ```
 
-AbstractProxyInvoker 中调用invoke
+### 通过 Invoker 调用具体的服务，AbstractProxyInvoker 中调用invoke
 ```
-public abstract class AbstractProxyInvoker<T> implements Invoker<T> {
-
-    @Override
-    public Result invoke(Invocation invocation) throws RpcException {
-        try {
-            // 调用 doInvoke 执行后续的调用，并将调用结果封装到 RpcResult 中，并
-            return
-                new RpcResult(
-                    doInvoke(
-                        proxy,
-                        invocation.getMethodName(),
-                        invocation.getParameterTypes(),
-                        invocation.getArguments()));
-        } catch (InvocationTargetException e) {
-            return new RpcResult(e.getTargetException());
-        } catch (Throwable e) {
-            throw new RpcException("Failed to invoke remote proxy method ...");
-        }
+// AbstractProxyInvoker
+public Result invoke(Invocation invocation) throws RpcException {
+    try {
+        // 调用 doInvoke 执行后续的调用，并将调用结果封装到 RpcResult 中，并
+        return
+            new RpcResult(
+                doInvoke(
+                    proxy,
+                    invocation.getMethodName(),
+                    invocation.getParameterTypes(),
+                    invocation.getArguments()));
+    } catch (InvocationTargetException e) {
+        return new RpcResult(e.getTargetException());
+    } catch (Throwable e) {
+        throw new RpcException("Failed to invoke remote proxy method ...");
     }
-
-    protected abstract Object doInvoke(
-        T proxy,
-        String methodName,
-        Class<?>[] parameterTypes,
-        Object[] arguments) throws Throwable;
 }
 ```
+经过前面的准备处理，此时的AbstractProxyInvoker既是服务在暴露时缓存的Invoker对象
 
 Invoker 实例是在运行时通过 JavassistProxyFactory 创建, 创建逻辑
 ```
-public class JavassistProxyFactory extends AbstractProxyFactory {
-    // 省略其他方法
-
-    @Override
-    public <T> Invoker<T> getInvoker(T proxy, Class<T> type, URL url) {
-        final Wrapper wrapper =
-            Wrapper
-                .getWrapper(
-                    proxy.getClass().getName().indexOf('$') < 0
-                    ? proxy.getClass()
-                    : type);
-        // 创建匿名类对象
-        return new AbstractProxyInvoker<T>(proxy, type, url) {
-            @Override
-            protected Object doInvoke(
-                                    T proxy,
-                                    String methodName,
-                                    Class<?>[] parameterTypes,
-                                    Object[] arguments)
-                                        throws Throwable {
-                // 调用 invokeMethod 方法进行后续的调用
-                return
-                    wrapper
-                        .invokeMethod(
-                            proxy,
-                            methodName,
-                            parameterTypes,
-                            arguments);
-            }
-        };
-    }
+// JavassistProxyFactory
+protected Object doInvoke(
+                        T proxy,
+                        String methodName,
+                        Class<?>[] parameterTypes,
+                        Object[] arguments)
+                            throws Throwable {
+    // 调用 invokeMethod 方法进行后续的调用
+    return
+        wrapper
+            .invokeMethod(
+                proxy,
+                methodName,
+                parameterTypes,
+                arguments);
 }
 ```
 
@@ -1550,41 +1577,75 @@ Wrapper 是一个抽象类，其中 invokeMethod 是一个抽象方法。
 
 ```
 /** Wrapper0 是在运行时生成的，大家可使用 Arthas 进行反编译 */
-        public class Wrapper0 extends Wrapper implements ClassGenerator.DC {
-            public static String[] pns;
-            public static Map pts;
-            public static String[] mns;
-            public static String[] dmns;
-            public static Class[] mts0;
+public class Wrapper0 extends Wrapper implements ClassGenerator.DC {
+    public static String[] pns;
+    public static Map pts;
+    public static String[] mns;
+    public static String[] dmns;
+    public static Class[] mts0;
 
-            // 省略其他方法
+    // 省略其他方法
 
-            public Object invokeMethod(Object object, String string, Class[] arrclass, Object[] arrobject) throws InvocationTargetException {
-                DemoService demoService;
-                try {
-                    // 类型转换
-                    demoService = (DemoService)object;
-                }
-                catch (Throwable throwable) {
-                    throw new IllegalArgumentException(throwable);
-                }
-                try {
-                    // 根据方法名调用指定的方法
-                    if ("sayHello".equals(string) && arrclass.length == 1) {
-                        return demoService.sayHello((String)arrobject[0]);
-                    }
-                }
-                catch (Throwable throwable) {
-                    throw new InvocationTargetException(throwable);
-                }
-                throw new NoSuchMethodException(new StringBuffer().append("Not found method \"").append(string).append("\" in class com.alibaba.dubbo.demo.DemoService.").toString());
+    public Object invokeMethod(Object object, String string, Class[] arrclass, Object[] arrobject) throws InvocationTargetException {
+        DemoService demoService;
+        try {
+            // 类型转换
+            demoService = (DemoService)object;
+        }
+        catch (Throwable throwable) {
+            throw new IllegalArgumentException(throwable);
+        }
+        try {
+            // 根据方法名调用指定的方法
+            if ("sayHello".equals(string) && arrclass.length == 1) {
+                return demoService.sayHello((String)arrobject[0]);
             }
         }
+        catch (Throwable throwable) {
+            throw new InvocationTargetException(throwable);
+        }
+        throw new NoSuchMethodException(new StringBuffer().append("Not found method \"").append(string).append("\" in class com.alibaba.dubbo.demo.DemoService.").toString());
+    }
+}
 ```
+
+经过上面的逻辑处理即可调用我们自定义服务的指定方法了，
+
+**调用服务总结**
+1. 首先netty框架将请求流通过解码器进行解码，得到Request对象，
+2. 接着数据经过netty一系列的handler处理，
+3. 根据派发模式将经过解码的请求放入连接池中，
+4. 线程获取到的请求任务，首先会先对报文体进行解码操作，第一步中对于线程池处理的模式，并不会对报文体进行解码处理，
+5. 得到请求对象后，会根据请求调用模式分别进行不同的处理
+6. 在进行服务暴露过程中DubboProtocol协议会初始化一个ExchangeHandlerAdapter对象，对于双向通行在这一步就会调用这个对象中的reply方法，
+7. 接着获取服务暴露后缓存的Invoker对象
+8. 最终会根据方法名、参数列表找到Javassist生成具体服务的代理类的指定方法，执行并返回结果。
 
 ## 服务提供方返回调用结果
 
-Response 对象的编码
+### 获取请求结果后返回给服务消费端
+```
+// HeaderExchangeHandler
+public void received(Channel channel, Object message)
+        throws RemotingException {
+        // 省略其他代码
+        if (request.isTwoWay()) {
+            // 向后调用服务，并得到调用结果
+            Response response =
+                handleRequest(exchangeChannel, request);
+            // 将调用结果返回给服务消费端
+            channel.send(response);
+        }
+               // 省略其他代码
+        // 处理响应对象，服务消费方会执行此处逻辑，后面分析
+    } finally {
+        HeaderExchangeChannel.removeChannelIfDisconnected(channel);
+    }
+}
+```
+重点代码channel.send(response);
+
+**对响应对象进行编码**
 ```
 public class ExchangeCodec extends TelnetCodec {
     public void encode(
@@ -1665,6 +1726,7 @@ public class ExchangeCodec extends TelnetCodec {
 }
 ```
 
+**序列化响应数据**
 ```
 public class DubboCodec extends ExchangeCodec implements Codec2 {
 
@@ -1725,14 +1787,14 @@ public class DubboCodec extends ExchangeCodec implements Codec2 {
 
 ## 服务消费方接收调用结果
 
-    服务消费方在收到响应数据后，
-    首先要做的事情是对响应数据进行解码，得到 Response 对象。
-    然后再将该对象传递给下一个入站处理器，这个入站处理器就是 NettyHandler。
-    接下来 NettyHandler 会将这个对象继续向下传递，
-    最后 AllChannelHandler 的 received 方法会收到这个对象，并将这个对象派发到线程池中。
-    这个过程和服务提供方接收请求的过程是一样
+**服务消费方在收到响应数据后**
 
-### 响应数据解码:DubboCodec
+1. 首先要做的事情是对响应数据进行解码，得到 Response 对象。
+2. 然后再将该对象传递给下一个入站处理器，这个入站处理器就是 NettyHandler。
+3. 接下来 NettyHandler 会将这个对象继续向下传递，
+4. 最后 AllChannelHandler 的 received 方法会收到这个对象，并将这个对象派发到线程池中。这个过程和服务提供方接收请求的过程是一样
+
+### 响应数据解码: DubboCodec
 
 ```
 public class DubboCodec extends ExchangeCodec implements Codec2 {
@@ -1743,6 +1805,7 @@ public class DubboCodec extends ExchangeCodec implements Codec2 {
                     throws IOException {
         byte flag = header[2],
         proto = (byte) (flag & SERIALIZATION_MASK);
+        // 获取序列化实现类
         Serialization s =
             CodecSupport.getSerialization(channel.getUrl(), proto);
         // 获取请求编号
@@ -1829,6 +1892,7 @@ public class DubboCodec extends ExchangeCodec implements Codec2 {
 }
 ```
 
+**执行反序列化操作**
 ```
 public class DecodeableRpcResult extends RpcResult
         implements Codec, Decodeable {
@@ -1930,77 +1994,86 @@ public class DecodeableRpcResult extends RpcResult
 ```
 
 ### 向用户线程传递调用结果
+
+**服务消费者根据报文类型进行处理**
 ```
-public class HeaderExchangeHandler implements ChannelHandlerDelegate {
-    @Override
-    public void received(Channel channel, Object message)
-            throws RemotingException {
-        channel
-            .setAttribute(KEY_READ_TIMESTAMP, System.currentTimeMillis());
-        ExchangeChannel exchangeChannel =
-            HeaderExchangeChannel.getOrAddChannel(channel);
-        try {
-            if (message instanceof Request) {
-                // 处理请求，前面已分析过，省略
-            } else if (message instanceof Response) {
-                // 处理响应
-                handleResponse(channel, (Response) message);
-            } else if (message instanceof String) {
-                // telnet 相关，忽略
-            } else {
-                handler.received(exchangeChannel, message);
-            }
-        } finally {
-            HeaderExchangeChannel.removeChannelIfDisconnected(channel);
+// HeaderExchangeHandler
+public void received(Channel channel, Object message)
+        throws RemotingException {
+    channel
+        .setAttribute(KEY_READ_TIMESTAMP, System.currentTimeMillis());
+    ExchangeChannel exchangeChannel =
+        HeaderExchangeChannel.getOrAddChannel(channel);
+    try {
+        if (message instanceof Request) {
+            // 处理请求，前面已分析过，省略
+        } else if (message instanceof Response) {
+            // 处理响应
+            handleResponse(channel, (Response) message);
+        } else if (message instanceof String) {
+            // telnet 相关，忽略
+        } else {
+            handler.received(exchangeChannel, message);
         }
+    } finally {
+        HeaderExchangeChannel.removeChannelIfDisconnected(channel);
     }
+}
+```
 
-    static void handleResponse(Channel channel, Response response)
-            throws RemotingException {
-            if (response != null && !response.isHeartbeat()) {
-                // 继续向下调用
-                DefaultFuture.received(channel, response);
-            }
-        }
-    }
-
-    public class DefaultFuture implements ResponseFuture {
-        private final Lock lock = new ReentrantLock();
-        private final Condition done = lock.newCondition();
-        private volatile Response response;
-        public static void received(Channel channel, Response response) {
-            try {
-                // 根据调用编号从 FUTURES 集合中查找指定的 DefaultFuture 对象
-                DefaultFuture future = FUTURES.remove(response.getId());
-                if (future != null) {
-                    // 继续向下调用
-                    future.doReceived(response);
-                } else {
-                    logger.warn("The timeout response finally returned at ...");
-                }
-            } finally {
-            CHANNELS.remove(response.getId());
-        }
-    }
-
-    private void doReceived(Response res) {
-        lock.lock();
-        try {
-            // 保存响应对象
-            response = res;
-            if (done != null) {
-                // 唤醒用户线程
-                done.signal();
-            }
-        } finally {
-            lock.unlock();
-        }
-        if (callback != null) {
-            invokeCallback(callback);
+**服务消费者处理响应**
+```
+// HeaderExchangeHandler
+static void handleResponse(Channel channel, Response response)
+        throws RemotingException {
+        if (response != null && !response.isHeartbeat()) {
+            // 继续向下调用
+            DefaultFuture.received(channel, response);
         }
     }
 }
 ```
+
+**调用编号获取指定的 DefaultFuture 对象**
+```
+// DefaultFuture
+public static void received(Channel channel, Response response) {
+    try {
+        // 根据调用编号从 FUTURES 集合中查找指定的 DefaultFuture 对象
+        DefaultFuture future = FUTURES.remove(response.getId());
+        if (future != null) {
+            // 继续向下调用
+            future.doReceived(response);
+        } else {
+            logger.warn("The timeout response finally returned at ...");
+        }
+    } finally {
+        CHANNELS.remove(response.getId());
+    }
+}
+```
+
+**得到指定的 DefaultFuture 对象后，唤醒用户线程**
+```
+private void doReceived(Response res) {
+    lock.lock();
+    try {
+        // 保存响应对象
+        response = res;
+        if (done != null) {
+            // 唤醒用户线程
+            done.signal();
+        }
+    } finally {
+        lock.unlock();
+    }
+    if (callback != null) {
+        invokeCallback(callback);
+    }
+}
+```
+
+
 
 ## dubbo使用的设计模式
 
