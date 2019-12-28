@@ -1,5 +1,5 @@
 ### 获取SqlSession
-![0a7e5c03e23c9f9003291df5d45a7971.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p66)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/%E8%8E%B7%E5%8F%96SqlSession.png)
 
 ### 创建 SqlSessionFactory 对象
 ```
@@ -33,8 +33,8 @@ public SqlSession openSession() {
 
 **获取session通过数据源**
 
-获取session通过数据源时序图：
-![bace6d58607c4b70c5100b6eec4c34f2.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p566)
+通过数据源获取session时序图：
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/openSessionFromDataSource%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
 
 ```
 // org/apache/ibatis/session/defaults/DefaultSqlSessionFactory.java
@@ -113,7 +113,7 @@ public Executor newExecutor(Transaction transaction, ExecutorType executorType) 
 ```
 
 ### Executor 的设计模式
-![5fa1d2f1b4bb059212f8825e4a7ee28e.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p567)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/Executor.png)
 
 
 ## SQL语句的执行
@@ -121,7 +121,7 @@ public Executor newExecutor(Transaction transaction, ExecutorType executorType) 
 ### 方式一 SqlSession.getMapper实现
 
 **获取getMapper的时序图：**
-![24e35f2e70ece685657ba7213415f22a.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p568)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/getMapper%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
 
 
 ```
@@ -180,7 +180,7 @@ public class MapperProxyFactory<T> {
 ### sql的执行过程
 
 **sql的执行过程时序图：**
-![c36b63f04cc2985ac5dc351678f92544.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p571)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/sql%E7%9A%84%E6%89%A7%E8%A1%8C%E8%BF%87%E7%A8%8B%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
   
 **getMapper 最终通过 MapperProxyFactory 创建代理对象，而 MapperProxy 实现了InvocationHandler接口，因此当调用Proxy.newProxyInstance方法创建代理是会调用 MapperProxy 的 invoke 方法。**
 ```
@@ -522,7 +522,7 @@ private Object rowCountResult(int rowCount) {
 ### update
 
 **update执行的时序图：**
-![902526e1038786e3763ec1fbe20dbff7.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p573)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/update_insert_delete%E5%AE%9E%E7%8E%B0.png)
 
 **插入、更新以及删除操作最终都调用了 SqlSession 接口中的方法。这三个方法返回值均是受影响行数，是一个整型值**
 ```
@@ -696,7 +696,7 @@ public StatementHandler newStatementHandler(Executor executor,
 ```
 
 **StatementHandler的适配器设计模式：**
-![956778540023b3e36f4c0c5516de0708.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p576)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/StatementHandler_1.png)
 
 **创建RoutingStatementHandler对象适配器类**
 ```
@@ -1007,7 +1007,7 @@ public int update(Statement statement) throws SQLException {
 ```
 
 KeyGenerator 的实现类
-![edaa360f6a37461ca8ac7272710b3ae1.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p74)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/KeyGenerator.png)
 
 Jdbc3KeyGenerator 用于获取插入数据后的自增主键数值。
 SelectKeyGenerator 某些数据库不支持自增主键，需要手动填写主键字段，此时需要借助此获取主键值。
