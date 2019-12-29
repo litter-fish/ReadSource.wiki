@@ -811,6 +811,151 @@ public ResultMap build() {
 }
 ```
 
+**association元素**
+>嵌套结果映射 – 关联本身可以是一个 resultMap 元素，或者从别处引用一个
+关联（association）元素处理“有一个”类型的关系。
+MyBatis 有两种不同的方式加载关联：
+* 嵌套 Select 查询：通过执行另外一个 SQL 映射语句来加载期望的复杂类型。
+* 嵌套结果映射：使用嵌套的结果映射来处理连接结果的重复子集。
+
+元素的属性
+```
+属性              描述
+property          映射到列结果的字段或属性。
+javaType          一个 Java 类的完全限定名，或一个类型别名
+jdbcType          JDBC 类型
+typeHandler       类型处理器实现类的完全限定名，或者是类型别名
+```
+1. 关联的嵌套 Select 查询
+```
+属性              描述
+column            数据库中的列名，或者是列的别名。使用 column="{prop1=col1,prop2=col2}" 来指定多个传递给嵌套 Select 查询语句的列名
+select            用于加载复杂类型属性的映射语句的 ID，它会从 column 属性指定的列中检索数据，作为参数传递给目标 select 语句。
+fetchType         有效值为 lazy 和 eager，指定属性后，将在映射中忽略全局配置参数 lazyLoadingEnabled
+```
+示例：
+```
+<resultMap id="blogResult" type="Blog">
+  <association property="author" column="author_id" javaType="Author" select="selectAuthor"/>
+</resultMap>
+
+<select id="selectBlog" resultMap="blogResult">
+  SELECT * FROM BLOG WHERE ID = #{id}
+</select>
+
+<select id="selectAuthor" resultType="Author">
+  SELECT * FROM AUTHOR WHERE ID = #{id}
+</select>
+```
+>“N+1 查询问题”：
+>执行了一个单独的 SQL 语句来获取结果的一个列表（就是“+1”）。
+>对列表返回的每条记录，你执行一个 select 查询语句来为每条记录加载详细信息（就是“N”）。
+
+解决方法：延迟加载，将大量语句同时运行的开销分散开来。
+
+2. 关联的嵌套结果映射
+
+元素的属性
+```
+属性              描述
+resultMap         结果映射的 ID，可以将此关联的嵌套结果集映射到一个合适的对象树中。
+columnPrefix      当连接多个表时，你可能会不得不使用列别名来避免在 ResultSet 中产生重复的列名。指定 columnPrefix 列名前缀允许你将带有这些前缀的列映射到一个外部的结果映射中。 
+notNullColumn     默认情况下，在至少一个被映射到属性的列不为空时，子对象才会被创建。 你可以在这个属性上指定非空的列来改变默认行为，指定后，Mybatis 将只在这些列非空时才创建一个子对                    象。可以使用逗号分隔来指定多个列。默认值：未设置（unset）。
+autoMapping       如果设置这个属性，MyBatis 将会为本结果映射开启或者关闭自动映射。 这个属性会覆盖全局的属性 autoMappingBehavior。
+```
+示例：
+```
+<resultMap id="authorResult" type="Author">
+  <id property="id" column="author_id"/>
+  <result property="username" column="author_username"/>
+  <result property="password" column="author_password"/>
+  <result property="email" column="author_email"/>
+  <result property="bio" column="author_bio"/>
+</resultMap>
+
+<resultMap id="blogResult" type="Blog">
+  <id property="id" column="blog_id" />
+  <result property="title" column="blog_title"/>
+  <association property="author"
+    resultMap="authorResult" />
+  <association property="coAuthor"
+    resultMap="authorResult"
+    columnPrefix="co_" />
+</resultMap>
+```
+
+**collection元素**
+
+可以使用该元素表示：private List<Post> posts;
+映射嵌套结果集合到一个 List 中，可以使用集合元素。 和关联元素一样，我们可以使用嵌套 Select 查询，或基于连接的嵌套结果映射集合。
+
+1. 集合的嵌套 Select 查询
+```
+<resultMap id="blogResult" type="Blog">
+  <collection property="posts" javaType="ArrayList" column="id" ofType="Post" select="selectPostsForBlog"/>
+</resultMap>
+
+<select id="selectBlog" resultMap="blogResult">
+  SELECT * FROM BLOG WHERE ID = #{id}
+</select>
+
+<select id="selectPostsForBlog" resultType="Post">
+  SELECT * FROM POST WHERE BLOG_ID = #{id}
+</select>
+```
+ “ofType” 属性。这个属性非常重要，它用来将 JavaBean（或字段）属性的类型和集合存储的类型区分开来。
+ 表示：“posts 是一个存储 Post 的 ArrayList 集合”
+ 
+ 2. 集合的嵌套结果映射
+```
+<resultMap id="blogResult" type="Blog">
+  <id property="id" column="blog_id" />
+  <result property="title" column="blog_title"/>
+  <collection property="posts" ofType="Post" resultMap="blogPostResult" columnPrefix="post_"/>
+</resultMap>
+
+<resultMap id="blogPostResult" type="Post">
+  <id property="id" column="id"/>
+  <result property="subject" column="subject"/>
+  <result property="body" column="body"/>
+</resultMap>
+```
+
+**集合的多结果集（ResultSet）**
+```
+属性              描述
+column            当使用多个结果集时，该属性指定结果集中用于与 foreignColumn 匹配的列（多个列名以逗号隔开），以识别关系中的父类型与子类型。
+foreignColumn      指定外键对应的列名，指定的列将与父类型中 column 的给出的列进行匹配。
+resultSet         指定用于加载复杂类型的结果集名字。
+```
+通过这种方式可以解决N+1问题：
+存储过程执行下面的查询并返回两个结果集。第一个结果集会返回博客（Blog）的结果，第二个则返回作者（Author）的结果。
+```
+SELECT * FROM BLOG WHERE ID = #{id}
+
+SELECT * FROM AUTHOR WHERE ID = #{id}
+```
+在映射语句中，必须通过 resultSets 属性为每个结果集指定一个名字，多个名字使用逗号隔开。
+```
+<select id="selectBlog" resultSets="blogs,authors" resultMap="blogResult" statementType="CALLABLE">
+  {call getBlogsAndAuthors(#{id,jdbcType=INTEGER,mode=IN})}
+</select>
+```
+可以指定使用 “authors” 结果集的数据来填充 “author” 关联：
+```
+<resultMap id="blogResult" type="Blog">
+  <id property="id" column="id" />
+  <result property="title" column="title"/>
+  <association property="author" javaType="Author" resultSet="authors" column="author_id" foreignColumn="id">
+    <id property="id" column="id"/>
+    <result property="username" column="username"/>
+    <result property="password" column="password"/>
+    <result property="email" column="email"/>
+    <result property="bio" column="bio"/>
+  </association>
+</resultMap>
+```
+
 最终ResultMap对象
 ![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E8%A7%A3%E6%9E%90xml%E9%85%8D%E7%BD%AE%E7%9A%84mapper/resultMap.PNG)
 
