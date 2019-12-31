@@ -106,6 +106,33 @@ public <T> T selectOne(String statement, Object parameter) {
 }
 ```
 
+**返回多个结果的执行方法 executeForMany 分析**
+```
+// org/apache/ibatis/binding/MapperMethod.java
+// 返回多行结果 调用sqlSession.selectList方法
+private <E> Object executeForMany(SqlSession sqlSession, Object[] args) {
+    List<E> result;
+    Object param = method.convertArgsToSqlCommandParam(args);
+    if (method.hasRowBounds()) {
+        // 如果参数含有rowBounds则调用分页的查询
+        RowBounds rowBounds = method.extractRowBounds(args);
+        result = sqlSession.<E>selectList(command.getName(), param, rowBounds);
+    } else {
+        // 没有分页则调用普通查询
+        result = sqlSession.<E>selectList(command.getName(), param);
+    }
+    // issue #510 Collections & arrays support
+    if (!method.getReturnType().isAssignableFrom(result.getClass())) {
+        if (method.getReturnType().isArray()) {
+            return convertToArray(result);
+        } else {
+            return convertToDeclaredCollection(sqlSession.getConfiguration(), result);
+        }
+    }
+    return result;
+}
+```
+
 **调用 selectList 获取结果**
 ```
 // org/apache/ibatis/session/defaults/DefaultSqlSession.java
@@ -759,6 +786,8 @@ public void handleRowValues(ResultSetWrapper rsw, ResultMap resultMap, ResultHan
 }
 ```
 
+### 处理简单映射
+
 **处理简单映射**
 ```
 // org/apache/ibatis/executor/resultset/DefaultResultSetHandler.java
@@ -918,6 +947,42 @@ private Object createResultObject(ResultSetWrapper rsw, ResultMap resultMap, Lis
 接着判断是否结果类型是接口或者具有默认构造器，则使用ObjectFactory创建默认目标对象，
 最后判断是否可以应用自动映射，经过上面四层判断如果还不能创建目标对象则抛出异常。
 
+**如果在结果集中配置了constructor节点，将使用指定的构造器创建目标对象**
+```
+// org/apache/ibatis/executor/resultset/DefaultResultSetHandler.java
+Object createParameterizedResultObject(ResultSetWrapper rsw, Class<?> resultType, List<ResultMapping> constructorMappings,
+                                       List<Class<?>> constructorArgTypes, List<Object> constructorArgs, String columnPrefix) {
+    boolean foundValues = false;
+    // 遍历构造函数中的子节点
+    for (ResultMapping constructorMapping : constructorMappings) {
+        final Class<?> parameterType = constructorMapping.getJavaType();
+        final String column = constructorMapping.getColumn();
+        final Object value;
+        try {
+            // 如果是一个嵌套查询，则去查询结果
+            if (constructorMapping.getNestedQueryId() != null) {
+                value = getNestedQueryConstructorValue(rsw.getResultSet(), constructorMapping, columnPrefix);
+            } else if (constructorMapping.getNestedResultMapId() != null) { // 存在嵌套结果
+                final ResultMap resultMap = configuration.getResultMap(constructorMapping.getNestedResultMapId());
+                value = getRowValue(rsw, resultMap);
+            } else {
+                final TypeHandler<?> typeHandler = constructorMapping.getTypeHandler();
+                value = typeHandler.getResult(rsw.getResultSet(), prependPrefix(column, columnPrefix));
+            }
+        } catch (ResultMapException e) {
+            throw new ExecutorException("Could not process result for mapping: " + constructorMapping, e);
+        } catch (SQLException e) {
+            throw new ExecutorException("Could not process result for mapping: " + constructorMapping, e);
+        }
+        constructorArgTypes.add(parameterType);
+        constructorArgs.add(value);
+        foundValues = value != null || foundValues;
+    }
+    // 最终调用objectFactory的create方法创建实例
+    return foundValues ? objectFactory.create(resultType, constructorArgTypes, constructorArgs) : null;
+}
+```
+
 **通过 ObjectFactory 调用目标类的默认构造方法创建实例**
 ```
 // org/apache/ibatis/reflection/factory/DefaultObjectFactory.java
@@ -953,6 +1018,328 @@ private  <T> T instantiateClass(Class<T> type, List<Class<?>> constructorArgType
     }
 }
 ```
+
+**判断是否可以应用自动映射**
+```
+// org/apache/ibatis/executor/resultset/DefaultResultSetHandler.java
+private boolean shouldApplyAutomaticMappings(ResultMap resultMap, boolean isNested) {
+    // 检测 <resultMap> 是否配置了 autoMapping 属性
+    if (resultMap.getAutoMapping() != null) {
+        // 返回 autoMapping 属性
+        return resultMap.getAutoMapping();
+    } else {
+        if (isNested) {
+            // 对于嵌套 resultMap，仅当全局的映射行为为 FULL 时，才进行自动映射
+            return AutoMappingBehavior.FULL == configuration.getAutoMappingBehavior();
+        } else {
+            // 对于普通的 resultMap，只要全局的映射行为不为 NONE，即可进行自动映射
+            return AutoMappingBehavior.NONE != configuration.getAutoMappingBehavior();
+        }
+    }
+}
+```
+首先检测resultMap 节点中是否存在了 autoMapping 属性，存在则直接取其值即可，
+否则，根据结果集是否存在嵌套，是则只有当当全局的映射行为为 FULL 时，才进行自动映射，
+否则，只要全局的映射行为不为 NONE，即可进行自动映射
+
+**如果可以应用自动映射，则通过返回结果集查找合适的构造方法创建实例**
+```
+// org/apache/ibatis/executor/resultset/DefaultResultSetHandler.java
+private Object createByConstructorSignature(ResultSetWrapper rsw, Class<?> resultType, List<Class<?>> constructorArgTypes, 
+                                            List<Object> constructorArgs, tring columnPrefix) throws SQLException {
+                                            
+    final Constructor<?>[] constructors = resultType.getDeclaredConstructors();
+    // 返回存在 AutomapConstructor 注解的构造函数
+    final Constructor<?> annotatedConstructor = findAnnotatedConstructor(constructors);
+    // 存在注解 AutomapConstructor 则使用该构造函数创建对象
+    if (annotatedConstructor != null) {
+        return createUsingConstructor(rsw, resultType, constructorArgTypes, constructorArgs, columnPrefix, annotatedConstructor);
+    } else {
+        // 否则根据ResultSet返回的字段清单，遍历所有构造函数，找到匹配的。
+        for (Constructor<?> constructor : constructors) {
+            if (allowedConstructor(constructor, rsw.getClassNames())) {
+                return createUsingConstructor(rsw, resultType, constructorArgTypes, constructorArgs, columnPrefix, constructor);
+            }
+        }
+    }
+    throw new ExecutorException("No constructor found in " + resultType.getName() + " matching " + rsw.getClassNames());
+}
+```
+首先判断是否存在被 AutomapConstructor 注解的构造函数，存在则使用其创建实例，
+否则，遍历所有构造函数，根据ResultSet返回的字段清单，进行匹配，如果有则，使用这个构造函数实例化，
+否则，抛出异常。
+
+
+### 懒加载实现原理
+
+**如果存在嵌套查询且开启了延迟加载，则为 resultObject 生成代理类**
+```
+// org/apache/ibatis/executor/loader/javassist/JavassistProxyFactory.java
+public Object createProxy(Object target, ResultLoaderMap lazyLoader, Configuration configuration,
+        ObjectFactory objectFactory, List<Class<?>> constructorArgTypes, List<Object> constructorArgs) {
+    return EnhancedResultObjectProxyImpl.createProxy(
+        target, lazyLoader, configuration, objectFactory, constructorArgTypes, constructorArgs);
+}
+```
+
+**委托EnhancedResultObjectProxyImpl创建代理**
+```
+public static Object createProxy(Object target, ResultLoaderMap lazyLoader, Configuration configuration,
+        ObjectFactory objectFactory, List<Class<?>> constructorArgTypes, List<Object> constructorArgs) {
+    final Class<?> type = target.getClass();
+    // 获取 Javassist 回调方法拦截
+    EnhancedResultObjectProxyImpl callback = new EnhancedResultObjectProxyImpl(type, lazyLoader, configuration,
+        objectFactory, constructorArgTypes, constructorArgs);
+    // 创建代理
+    Object enhanced = crateProxy(type, callback, constructorArgTypes, constructorArgs);
+    PropertyCopier.copyBeanProperties(type, target, enhanced);
+    return enhanced;
+}
+```
+首先创建 Javassist 回调类，该类实现 MethodHandler，类似JDK动态代理的InvocationHandler,
+接着创建代理。
+
+**使用javassist生成代理**
+```
+// org/apache/ibatis/executor/loader/javassist/JavassistProxyFactory.java
+static Object crateProxy(Class<?> type, MethodHandler callback, List<Class<?>> constructorArgTypes, List<Object> constructorArgs) {
+
+    // 创建代理工厂
+    ProxyFactory enhancer = new ProxyFactory();
+    // 设置父类，ProxyFactory将会动态生成一个类，继承该父类
+    enhancer.setSuperclass(type);
+
+    try {
+        type.getDeclaredMethod(WRITE_REPLACE_METHOD);
+        // ObjectOutputStream will call writeReplace of objects returned by writeReplace
+        if (log.isDebugEnabled()) {
+            log.debug(WRITE_REPLACE_METHOD + " method was found on bean " + type + ", make sure it returns this");
+        }
+    } catch (NoSuchMethodException e) {
+        // 实现 WriteReplaceInterface 接口，确保一定存在 writeReplace 方法
+        enhancer.setInterfaces(new Class[]{WriteReplaceInterface.class});
+    } catch (SecurityException e) {
+        // nothing to do here
+    }
+
+    Object enhanced;
+    Class<?>[] typesArray = constructorArgTypes.toArray(new Class[constructorArgTypes.size()]);
+    Object[] valuesArray = constructorArgs.toArray(new Object[constructorArgs.size()]);
+    try {
+        // 创建代理类并返回该类的实例。
+        enhanced = enhancer.create(typesArray, valuesArray);
+    } catch (Exception e) {
+        throw new ExecutorException("Error creating lazy proxy.  Cause: " + e, e);
+    }
+    // 设置拦截处理
+    ((Proxy) enhanced).setHandler(callback);
+    return enhanced;
+}
+```
+
+**访问延迟加载的属性时将会调用 MethodHandler 接口的 invoke方法**
+```
+public Object invoke(Object enhanced, Method method, Method methodProxy, Object[] args) throws Throwable {
+    final String methodName = method.getName();
+    try {
+        synchronized (lazyLoader) {
+            // 如果执行的是 writeReplace 方法
+            if (WRITE_REPLACE_METHOD.equals(methodName)) {
+                Object original;
+                if (constructorArgTypes.isEmpty()) {
+                    original = objectFactory.create(type);
+                } else {
+                    original = objectFactory.create(type, constructorArgTypes, constructorArgs);
+                }
+                PropertyCopier.copyBeanProperties(type, enhanced, original);
+                if (lazyLoader.size() > 0) {
+                    return new JavassistSerialStateHolder(original, lazyLoader.getProperties(), objectFactory,
+                        constructorArgTypes, constructorArgs);
+                } else {
+                    return original;
+                }
+            } else {
+                if (lazyLoader.size() > 0 && !FINALIZE_METHOD.equals(methodName)) {
+                    /*
+                     * 如果 aggressive 为 true，或触发方法（比如 equals，hashCode 等）被调用，
+                     * 则加载所有的所有延迟加载的数据
+                     *
+                     * <setting name="aggressiveLazyLoading" value="false"/>
+                     * <setting name="lazyLoadTriggerMethods" value="equals,hashCode"/>
+                     */
+                    if (aggressive || lazyLoadTriggerMethods.contains(methodName)) {
+                        lazyLoader.loadAll();
+                    } else if (PropertyNamer.isSetter(methodName)) {
+                        final String property = PropertyNamer.methodToProperty(methodName);
+                        // 如果使用者显示调用了 setter 方法，则将相应的延迟加载类从 loaderMap 中移除
+                        lazyLoader.remove(property);
+                        // 检测使用者是否调用 getter 方法
+                    } else if (PropertyNamer.isGetter(methodName)) {
+                        final String property = PropertyNamer.methodToProperty(methodName);
+                        // 检测该属性是否有相应的 LoadPair 对象
+                        if (lazyLoader.hasLoader(property)) {
+                            // 执行延迟加载逻辑
+                            lazyLoader.load(property);
+                        }
+                    }
+                }
+            }
+        }
+        // 调用被代理类的方法
+        return methodProxy.invoke(enhanced, args);
+    } catch (Throwable t) {
+        throw ExceptionUtil.unwrapThrowable(t);
+    }
+}
+```
+
+**执行延迟加载逻辑**
+```
+// org/apache/ibatis/executor/loader/ResultLoaderMap.java
+public boolean load(String property) throws SQLException {
+    // 从 loaderMap 中移除 property 所对应的 LoadPair
+    LoadPair pair = loaderMap.remove(property.toUpperCase(Locale.ENGLISH));
+    if (pair != null) {
+        // 加载结果
+        pair.load();
+        return true;
+    }
+    return false;
+}
+```
+先从 loaderMap 中移除 property 所对应的 LoadPair，
+接着加载结果。
+
+**加载结果**
+```
+public void load() throws SQLException {
+    /* These field should not be null unless the loadpair was serialized.
+     * Yet in that case this method should not be called. */
+    if (this.metaResultObject == null) {
+        throw new IllegalArgumentException("metaResultObject is null");
+    }
+    if (this.resultLoader == null) {
+        throw new IllegalArgumentException("resultLoader is null");
+    }
+    // 调用重载方法
+    this.load(null);
+}
+
+public void load(final Object userObject) throws SQLException {
+    if (this.metaResultObject == null || this.resultLoader == null) {
+        if (this.mappedParameter == null) {
+            throw new ExecutorException("Property [" + this.property + "] cannot be loaded because "
+                    + "required parameter of mapped statement ["
+                    + this.mappedStatement + "] is not serializable.");
+        }
+
+        final Configuration config = this.getConfiguration();
+        final MappedStatement ms = config.getMappedStatement(this.mappedStatement);
+        if (ms == null) {
+            throw new ExecutorException("Cannot lazy load property [" + this.property
+                    + "] of deserialized object [" + userObject.getClass()
+                    + "] because configuration does not contain statement ["
+                    + this.mappedStatement + "]");
+        }
+
+        this.metaResultObject = config.newMetaObject(userObject);
+        this.resultLoader = new ResultLoader(config, new ClosedExecutor(), ms, this.mappedParameter,
+                metaResultObject.getSetterType(this.property), null, null);
+    }
+
+    /* We are using a new executor because we may be (and likely are) on a new thread
+     * and executors aren't thread safe. (Is this sufficient?)
+     *
+     * A better approach would be making executors thread safe. */
+    // 线程安全检测
+    if (this.serializationCheck == null) {
+        final ResultLoader old = this.resultLoader;
+        // 重新创建新的 ResultLoader 和 ClosedExecutor，ClosedExecutor 是非线程安全的
+        this.resultLoader = new ResultLoader(old.configuration, new ClosedExecutor(), old.mappedStatement,
+                old.parameterObject, old.targetType, old.cacheKey, old.boundSql);
+    }
+
+    /*
+     * 调用 ResultLoader 的 loadResult 方法加载结果，
+     * 并通过 metaResultObject 设置结果到实体类对象中
+     */
+    this.metaResultObject.setValue(property, this.resultLoader.loadResult());
+}
+```
+
+**执行查询操作**
+```
+// org/apache/ibatis/executor/loader/ResultLoader.java
+public Object loadResult() throws SQLException {
+    // 执行关联查询
+    List<Object> list = selectList();
+    // 抽取结果
+    resultObject = resultExtractor.extractObjectFromList(list, targetType);
+    return resultObject;
+}
+```
+先执行关联查询，接着抽取结果
+
+**执行关联查询**
+```
+// org/apache/ibatis/executor/loader/ResultLoader.java
+private <E> List<E> selectList() throws SQLException {
+    Executor localExecutor = executor;
+    if (Thread.currentThread().getId() != this.creatorThreadId || localExecutor.isClosed()) {
+        localExecutor = newExecutor();
+    }
+    try {
+        // 通过 Executor 就行查询
+        return localExecutor.<E> query(mappedStatement, parameterObject, RowBounds.DEFAULT, Executor.NO_RESULT_HANDLER, cacheKey, boundSql);
+    } finally {
+        if (localExecutor != executor) {
+            localExecutor.close(false);
+        }
+    }
+}
+```
+
+**抽取结果**
+```
+// org/apache/ibatis/executor/ResultExtractor.java
+public Object extractObjectFromList(List<Object> list, Class<?> targetType) {
+    Object value = null;
+    // 目标类如果是 List 类型
+    if (targetType != null && targetType.isAssignableFrom(list.getClass())) {
+        value = list;
+        // 目标的对象工厂是Collection类型
+    } else if (targetType != null && objectFactory.isCollection(targetType)) {
+        value = objectFactory.create(targetType);
+        MetaObject metaObject = configuration.newMetaObject(value);
+        metaObject.addAll(list);
+        // 目标类如果是数组
+    } else if (targetType != null && targetType.isArray()) {
+        Class<?> arrayComponentType = targetType.getComponentType();
+        Object array = Array.newInstance(arrayComponentType, list.size());
+        if (arrayComponentType.isPrimitive()) {
+            for (int i = 0; i < list.size(); i++) {
+                Array.set(array, i, list.get(i));
+            }
+            value = array;
+        } else {
+            value = list.toArray((Object[])array);
+        }
+    } else {
+        // 返回数据超过一个，抛出异常
+        if (list != null && list.size() > 1) {
+            throw new ExecutorException("Statement returned more than one row, where no more than one was expected.");
+        } else if (list != null && list.size() == 1) {
+            value = list.get(0);
+        }
+    }
+    return value;
+}
+```
+
+
+
+
+
 
 **检测是否应该自动映射结果集**
 ```
@@ -1210,6 +1597,104 @@ private Object getPropertyMappingValue(ResultSet rs, MetaObject metaResultObject
 如果不存在select属性，则查看是否存在 ResultSet 属性，
 如果不存在select和ResultSet属性，则通过类型处理器，处理 ResultSet 中指定列的值。
 
+
+
+
+**处理嵌套query类型的属性**
+```
+<resultMap id="blogResult" type="Blog">
+  <association property="author" column="author_id" javaType="Author" select="selectAuthor"/>
+</resultMap>
+```
+即填充association属性，先看下解析结果
+![d5f8465767e13a342e7ffe3c49bbc594.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p585)
+
+源码：
+```
+private Object getNestedQueryMappingValue(ResultSet rs, MetaObject metaResultObject, ResultMapping propertyMapping,
+        ResultLoaderMap lazyLoader, String columnPrefix)
+        throws SQLException {
+    // 获取关联查询 id，id = 命名空间 + <association> 的 select 属性值
+    final String nestedQueryId = propertyMapping.getNestedQueryId();
+    final String property = propertyMapping.getProperty();
+    // 根据 nestedQueryId 获取 MappedStatement
+    final MappedStatement nestedQuery = configuration.getMappedStatement(nestedQueryId);
+    final Class<?> nestedQueryParameterType = nestedQuery.getParameterMap().getType();
+    /*
+     * 生成关联查询语句参数对象，参数类型可能是一些包装类，Map 或是自定义的实体类，
+     * 具体类型取决于配置信息。以上面的例子为基础，下面分析不同配置对参数类型的影响：
+     *   1. <association column="author_id">
+     *      column 属性值仅包含列信息，参数类型为 author_id 列对应的类型，这里为 Integer
+     *
+     *   2. <association column="{id=author_id, name=title}">
+     *      column 属性值包含了属性名与列名的复合信息，MyBatis 会根据列名从 ResultSet 中
+     *      获取列数据，并将列数据设置到实体类对象的指定属性中，比如：
+     *          Author{id=1, name="MyBatis 源码分析系列文章导读", age=null, ....}
+     *      或是以键值对 <属性, 列数据> 的形式，将两者存入 Map 中。比如：
+     *          {"id": 1, "name": "MyBatis 源码分析系列文章导读"}
+     *
+     *      至于参数类型到底为实体类还是 Map，取决于关联查询语句的配置信息。比如：
+     *          <select id="findAuthor">  ->  参数类型为 Map
+     *          <select id="findAuthor" parameterType="Author"> -> 参数类型为实体类
+     */
+    final Object nestedQueryParameterObject = prepareParameterForNestedQuery(rs, propertyMapping, nestedQueryParameterType, columnPrefix);
+    Object value = null;
+    if (nestedQueryParameterObject != null) {
+        // 获取 BoundSql
+        final BoundSql nestedBoundSql = nestedQuery.getBoundSql(nestedQueryParameterObject);
+        final CacheKey key = executor.createCacheKey(nestedQuery, nestedQueryParameterObject, RowBounds.DEFAULT, nestedBoundSql);
+        final Class<?> targetType = propertyMapping.getJavaType();
+
+        // 检查一级缓存是否保存了关联查询结果
+        if (executor.isCached(nestedQuery, key)) {
+            /*
+             * 从一级缓存中获取关联查询的结果，并通过 metaResultObject
+             * 将结果设置到相应的实体类对象中
+             */
+            executor.deferLoad(nestedQuery, metaResultObject, property, key, targetType);
+            value = DEFERED;
+        } else {
+            // 创建结果加载器
+            final ResultLoader resultLoader = new ResultLoader(
+                configuration, executor, nestedQuery, nestedQueryParameterObject,targetType, key, nestedBoundSql);
+            // 检测当前属性是否需要延迟加载
+            if (propertyMapping.isLazy()) {
+                // 添加延迟加载相关的对象到 loaderMap 集合中
+                lazyLoader.addLoader(property, metaResultObject, resultLoader);
+                value = DEFERED;
+            } else {
+                // 直接执行关联查询
+                value = resultLoader.loadResult();
+            }
+        }
+    }
+    return value;
+}
+```
+首先提取关联查询中的一些属性，
+然后根据 nestedQueryId 获取 MappedStatement，
+接着从结果集中获取参数值，并绑定到BoundSql中，
+对于第一次加载，会先创建结果加载器，然后检查当前属性是否需要延迟加载，如果需要，则将结果加载器添加延迟加载相关的对象到 loaderMap 集合中，否则直接执行查询
+
+**将结果加载器添加延迟加载相关的对象到 loaderMap 集合中**
+```
+// org/apache/ibatis/executor/loader/ResultLoaderMap.java
+private final Map<String, LoadPair> loaderMap = new HashMap<String, LoadPair>();
+
+public void addLoader(String property, MetaObject metaResultObject, ResultLoader resultLoader) {
+
+    // 将属性名转为大写
+    String upperFirst = getUppercaseFirstProperty(property);
+    if (!upperFirst.equalsIgnoreCase(property) && loaderMap.containsKey(upperFirst)) {
+        throw new ExecutorException("Nested lazy loaded result property '" + property +
+                "' for query id '" + resultLoader.mappedStatement.getId() +
+                " already exists in the result map. The leftmost property of all lazy loaded properties must be unique within a result map.");
+    }
+    // 创建 LoadPair，并将 <大写属性名，LoadPair对象> 键值对添加到 loaderMap 中
+    loaderMap.put(upperFirst, new LoadPair(property, metaResultObject, resultLoader));
+}
+```
+
 **存储结果**
 ```
 // org/apache/ibatis/executor/resultset/DefaultResultSetHandler.java
@@ -1234,3 +1719,157 @@ private void callResultHandler(ResultHandler<?> resultHandler, DefaultResultCont
     ((ResultHandler<Object>) resultHandler).handleResult(resultContext);
 }
 ```
+
+### 处理嵌套映射，resultMap 属性处理
+
+**处理嵌套映射 含有嵌套 resultMap 的列处理，通常是collection或者association**
+```
+// org/apache/ibatis/executor/resultset/DefaultResultSetHandler.java
+private void handleRowValuesForNestedResultMap(ResultSetWrapper rsw, ResultMap resultMap, ResultHandler<?> resultHandler,
+                                                RowBounds rowBounds, ResultMapping parentMapping) throws SQLException {
+    final DefaultResultContext<Object> resultContext = new DefaultResultContext<Object>();
+
+    // mybatis 分页处理
+    skipRows(rsw.getResultSet(), rowBounds);
+
+    // 前一次处理的记录,只有在映射语句的结果集无序的情况下有意义
+    Object rowValue = previousRowValue;
+
+    // 一直处理直到超出分页边界或者结果集处理完
+    while (shouldProcessMoreRows(resultContext, rowBounds) && rsw.getResultSet().next()) {
+
+        //同主记录,先解析到鉴别器的最底层的ResultMap
+        final ResultMap discriminatedResultMap = resolveDiscriminatedResultMap(rsw.getResultSet(), resultMap, null);
+
+        // 创建当前处理记录的rowKey，规则见下文
+        final CacheKey rowKey = createRowKey(discriminatedResultMap, rsw, null);
+
+        // 根据rowKey获取嵌套结果对象map中对应的值，因为在处理主记录时存储进去了，具体见上面addPending的流程图，所以partialObject一般不会为空
+        Object partialObject = nestedResultObjects.get(rowKey);
+        // issue #577 && #542
+
+        // 根据映射语句的结果集是否有序走不同的逻辑
+        if (mappedStatement.isResultOrdered()) {
+            if (partialObject == null && rowValue != null) {
+                // 对于有序结果集的映射语句，如果嵌套结果对象map中不包含本记录，则清空嵌套结果对象，因为此时嵌套结果对象之前的记录已经没有意义了
+                nestedResultObjects.clear();
+
+                // 添加记录到resultHandler的list属性中 或 如果是非主记录,添加到主记录对应属性的list或者object中
+                storeObject(resultHandler, resultContext, rowValue, parentMapping, rsw.getResultSet());
+            }
+            rowValue = getRowValue(rsw, discriminatedResultMap, rowKey, null, partialObject);
+        } else {
+            // 获取行数据
+            rowValue = getRowValue(rsw, discriminatedResultMap, rowKey, null, partialObject);
+            if (partialObject == null) {
+                storeObject(resultHandler, resultContext, rowValue, parentMapping, rsw.getResultSet());
+            }
+        }
+    }
+    if (rowValue != null && mappedStatement.isResultOrdered() && shouldProcessMoreRows(resultContext, rowBounds)) {
+        storeObject(resultHandler, resultContext, rowValue, parentMapping, rsw.getResultSet());
+        previousRowValue = null;
+    } else if (rowValue != null) {
+        previousRowValue = rowValue;
+    }
+}
+```
+首先处理主记录，
+接着填充主记录的数据。
+
+**填充节点记录**
+```
+private Object getRowValue(ResultSetWrapper rsw, ResultMap resultMap, CacheKey combinedKey, String columnPrefix,
+                                Object partialObject) throws SQLException {
+    final String resultMapId = resultMap.getId();
+    Object rowValue = partialObject;
+    if (rowValue != null) {
+        final MetaObject metaObject = configuration.newMetaObject(rowValue);
+        putAncestor(rowValue, resultMapId);
+        applyNestedResultMappings(rsw, resultMap, metaObject, columnPrefix, combinedKey, false);
+        ancestorObjects.remove(resultMapId);
+    } else {
+        final ResultLoaderMap lazyLoader = new ResultLoaderMap();
+        // 创建实体类对象，比如 Article 对象
+        rowValue = createResultObject(rsw, resultMap, lazyLoader, columnPrefix);
+        if (rowValue != null && !hasTypeHandlerForResultObject(rsw, resultMap.getType())) {
+            final MetaObject metaObject = configuration.newMetaObject(rowValue);
+            boolean foundValues = this.useConstructorMappings;
+            // 检测是否应该自动映射结果集
+            if (shouldApplyAutomaticMappings(resultMap, true)) {
+                // 进行自动映射
+                foundValues = applyAutomaticMappings(rsw, resultMap, metaObject, columnPrefix) || foundValues;
+            }
+            // 处理属性映射,这里会识别出哪些属性需要nestQuery，哪些是nest ResultMap
+            // 根据 <resultMap> 节点中配置的映射关系进行映射
+            foundValues = applyPropertyMappings(rsw, resultMap, metaObject, lazyLoader, columnPrefix) || foundValues;
+            putAncestor(rowValue, resultMapId);
+            // 处理嵌套映射 含有嵌套resultMap的列处理，通常是collection或者association
+            foundValues = applyNestedResultMappings(rsw, resultMap, metaObject, columnPrefix, combinedKey, true) || foundValues;
+            ancestorObjects.remove(resultMapId);
+            foundValues = lazyLoader.size() > 0 || foundValues;
+            rowValue = foundValues || configuration.isReturnInstanceForEmptyRow() ? rowValue : null;
+        }
+        if (combinedKey != CacheKey.NULL_CACHE_KEY) {
+            nestedResultObjects.put(combinedKey, rowValue);
+        }
+    }
+    return rowValue;
+}
+```
+
+首先创建实体类对象，接着属性进行自动映射及根据 <resultMap> 节点中配置的映射关系进行映射，最后处理嵌套映射。
+
+**处理嵌套映射**
+```
+private boolean applyNestedResultMappings(ResultSetWrapper rsw, ResultMap resultMap, MetaObject metaObject,
+                                            String parentPrefix, CacheKey parentRowKey, boolean newObject) {
+    boolean foundValues = false;
+    // 遍历resultMap的子节点
+    for (ResultMapping resultMapping : resultMap.getPropertyResultMappings()) {
+        final String nestedResultMapId = resultMapping.getNestedResultMapId();
+        // 如果存在 ResultMap 属性 且不存在 ResultSet 则进行嵌套处理
+        if (nestedResultMapId != null && resultMapping.getResultSet() == null) {
+            try {
+                final String columnPrefix = getColumnPrefix(parentPrefix, resultMapping);
+                // 获取嵌套 ResultMap 对象。
+                final ResultMap nestedResultMap = getNestedResultMap(rsw.getResultSet(), nestedResultMapId, columnPrefix);
+                if (resultMapping.getColumnPrefix() == null) {
+                    // try to fill circular reference only when columnPrefix
+                    // is not specified for the nested result map (issue #215)
+                    Object ancestorObject = ancestorObjects.get(nestedResultMapId);
+                    if (ancestorObject != null) {
+                        if (newObject) {
+                            linkObjects(metaObject, resultMapping, ancestorObject); // issue #385
+                        }
+                        continue;
+                    }
+                }
+                final CacheKey rowKey = createRowKey(nestedResultMap, rsw, columnPrefix);
+                final CacheKey combinedKey = combineKeys(rowKey, parentRowKey);
+                Object rowValue = nestedResultObjects.get(combinedKey);
+                boolean knownValue = rowValue != null;
+                instantiateCollectionPropertyIfAppropriate(resultMapping, metaObject); // mandatory
+                if (anyNotNullColumnHasValue(resultMapping, columnPrefix, rsw)) {
+                    // 填充子节点行数据， nestedResultMap为嵌套 ResultMap
+                    rowValue = getRowValue(rsw, nestedResultMap, combinedKey, columnPrefix, rowValue);
+                    if (rowValue != null && !knownValue) {
+                        // 赋值操作
+                        linkObjects(metaObject, resultMapping, rowValue);
+                        foundValues = true;
+                    }
+                }
+            } catch (SQLException e) {
+                throw new ExecutorException("Error getting nested result map values for '" + resultMapping.getProperty() + "'.  Cause: " + e, e);
+            }
+        }
+    }
+    return foundValues;
+}
+```
+遍历节点的子节点，如果存在嵌套节点，则获取嵌套 ResultMap 对象并填充嵌套节点的行数据。
+
+**嵌套resultMap结构**
+![dcbd8de23a8aa466f93edf6f54404313.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p586)
+
+通过 nestedResultMapId 属性判断是否寻找嵌套，存在则根据 nestedResultMapId 查询相应的 ResultMap 结构， 然后递归getRowValue。
