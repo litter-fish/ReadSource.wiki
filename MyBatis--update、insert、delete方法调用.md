@@ -1,5 +1,5 @@
-### 获取SqlSession
-![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/%E8%8E%B7%E5%8F%96SqlSession.png)
+### 获取 SqlSessionFactory 时序图
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/SqlSessionFactory.png)
 
 ### 创建 SqlSessionFactory 对象
 ```
@@ -33,8 +33,8 @@ public SqlSession openSession() {
 
 **获取session通过数据源**
 
-通过数据源获取session时序图：
-![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/openSessionFromDataSource%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
+获取session通过数据源时序图：
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/openSession.png)
 
 ```
 // org/apache/ibatis/session/defaults/DefaultSqlSessionFactory.java
@@ -121,7 +121,7 @@ public Executor newExecutor(Transaction transaction, ExecutorType executorType) 
 ### 方式一 SqlSession.getMapper实现
 
 **获取getMapper的时序图：**
-![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/getMapper%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/getMapper.png)
 
 
 ```
@@ -180,7 +180,7 @@ public class MapperProxyFactory<T> {
 ### sql的执行过程
 
 **sql的执行过程时序图：**
-![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/sql%E7%9A%84%E6%89%A7%E8%A1%8C%E8%BF%87%E7%A8%8B%E6%97%B6%E5%BA%8F%E5%9B%BE.png)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/updateMapper.png)
   
 **getMapper 最终通过 MapperProxyFactory 创建代理对象，而 MapperProxy 实现了InvocationHandler接口，因此当调用Proxy.newProxyInstance方法创建代理是会调用 MapperProxy 的 invoke 方法。**
 ```
@@ -522,7 +522,7 @@ private Object rowCountResult(int rowCount) {
 ### update
 
 **update执行的时序图：**
-![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/update_insert_delete%E5%AE%9E%E7%8E%B0.png)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/update.png)
 
 **插入、更新以及删除操作最终都调用了 SqlSession 接口中的方法。这三个方法返回值均是受影响行数，是一个整型值**
 ```
@@ -696,7 +696,7 @@ public StatementHandler newStatementHandler(Executor executor,
 ```
 
 **StatementHandler的适配器设计模式：**
-![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/StatementHandler_1.png)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/StatementHandler.png)
 
 **创建RoutingStatementHandler对象适配器类**
 ```
@@ -1143,6 +1143,8 @@ public class Jdbc3KeyGenerator implements KeyGenerator {
 ```
 
 ### 事务的提交与回滚
+事务提交时序图：
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/commit.png)
 
 **事务提交**
 ```
@@ -1294,6 +1296,9 @@ private void reset() {
     entriesMissedInCache.clear();
 }
 ```
+
+回滚时序图：
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%20update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8/rollback.png)
 
 **回滚操作**
 ```
