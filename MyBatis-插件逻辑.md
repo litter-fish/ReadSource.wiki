@@ -1,11 +1,14 @@
 ### 插件配置
 
 MyBatis 允许你在已映射语句执行过程中的某一点进行拦截调用。
+
 默认情况下，MyBatis 允许使用插件来拦截的方法调用包括：
+```
 Executor (update, query, flushStatements, commit, rollback, getTransaction, close, isClosed)
 ParameterHandler (getParameterObject, setParameters)
 ResultSetHandler (handleResultSets, handleOutputParameters)
 StatementHandler (prepare, parameterize, batch, update, query)
+```
 
 ### 自定义插件
 
@@ -90,10 +93,10 @@ public class MySqlPagingPlugin implements Interceptor {
 ## 原理
 
 植入插件和执行插件的时序图：
-![bd95f62586b0943f845b654d33b229ab.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p609)
+![](https://github.com/litter-fish/ReadSource/tree/master/images/MyBatis%20%E6%8F%92%E4%BB%B6%E9%80%BB%E8%BE%91/plugin.png)
 
 ### 解析插件配置
-![29ffb3f246ff75886aae5cb1726b5d87.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p92)
+![](https://github.com/litter-fish/ReadSource/tree/master/images/MyBatis%20%E6%8F%92%E4%BB%B6%E9%80%BB%E8%BE%91/addInterceptor.PNG)
 
 ```
 public class XMLConfigBuilder extends BaseBuilder {
@@ -299,7 +302,7 @@ public Object proceed() throws InvocationTargetException, IllegalAccessException
 }
 ```
 ### 加入插件后的session
-![a7cc5f56a2e6543e797672056b23ec4c.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p93)
+![](https://github.com/litter-fish/ReadSource/tree/master/images/MyBatis%20%E6%8F%92%E4%BB%B6%E9%80%BB%E8%BE%91/session.PNG)
 
 
 
