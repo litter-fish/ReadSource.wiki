@@ -1,9 +1,9 @@
 ### 查询过程中缓存
-![cd46ff925786d5e73538f096c008bb32.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p91)
+![](https://github.com/litter-fish/ReadSource/tree/master/images/MyBatis%E7%BC%93%E5%AD%98%E5%8E%9F%E7%90%86/mybatiscache.png)
 
 
 ### Cache 缓存实现
-![68829e7c988155791811f7e9d6d2f062.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p89)
+![](https://github.com/litter-fish/ReadSource/tree/master/images/MyBatis%E7%BC%93%E5%AD%98%E5%8E%9F%E7%90%86/cache.png)
 
 关系说明：
 
@@ -372,7 +372,7 @@ MappedStatement 存在于全局配置中，可以多个 CachingExecutor 获取�
 多个事务共用一个缓存实例，会导致脏读问题，使用 TransactionalCache 处理
 
 二级缓存相关类图
-![c6b6413f6e10c8894fb558bf95663021.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p90)
+![](https://github.com/litter-fish/ReadSource/tree/master/images/MyBatis%E7%BC%93%E5%AD%98%E5%8E%9F%E7%90%86/PerpetualCache.png)
 
 
 访问二级缓存
