@@ -1,4 +1,8 @@
 ### SELECT 语句的执行
+
+SELECT 执行时序图：
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20select%20%E8%AF%AD%E5%8F%A5%E7%9A%84%E6%89%A7%E8%A1%8C/select.png)
+
 ```
 // org/apache/ibatis/binding/MapperMethod.java
 public Object execute(SqlSession sqlSession, Object[] args) {
@@ -639,6 +643,10 @@ public <E> List<E> query(Statement statement, ResultHandler resultHandler) throw
 ```
 
 ### 结果处理
+
+结果集的时序图
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20select%20%E8%AF%AD%E5%8F%A5%E7%9A%84%E6%89%A7%E8%A1%8C/handleResultSets.png)
+
 ```
 // org/apache/ibatis/executor/resultset/DefaultResultSetHandler.java
 public List<Object> handleResultSets(Statement stmt) throws SQLException {
@@ -788,6 +796,9 @@ public void handleRowValues(ResultSetWrapper rsw, ResultMap resultMap, ResultHan
 
 ### 处理简单映射
 
+处理简单映射时序图：
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20select%20%E8%AF%AD%E5%8F%A5%E7%9A%84%E6%89%A7%E8%A1%8C/handleRowValuesForSimpleResultMap.png)
+
 **处理简单映射**
 ```
 // org/apache/ibatis/executor/resultset/DefaultResultSetHandler.java
@@ -835,7 +846,7 @@ private void skipRows(ResultSet rs, RowBounds rowBounds) throws SQLException {
 ```
 
 鉴别器ResultMap：
-![c33df1b8eb5f01e665d02c64709f6c62.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p584)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20select%20%E8%AF%AD%E5%8F%A5%E7%9A%84%E6%89%A7%E8%A1%8C/discriminator%20resultMap.png)
 
 
 **解析鉴别器，得到嵌套的最深的鉴别器对应的ResultMap，如果没有鉴别器，就返回最顶层的ResultMap**
@@ -844,7 +855,7 @@ private void skipRows(ResultSet rs, RowBounds rowBounds) throws SQLException {
 ```
 
 **ResultMap结构**
-![d9581c958e690e8ab7e47eaff12c2bba.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p577)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20select%20%E8%AF%AD%E5%8F%A5%E7%9A%84%E6%89%A7%E8%A1%8C/resultMap.png)
 
 **将ResultSet记录转换为业务层配置的对象类型或者Map类型**
 ```
@@ -1071,6 +1082,9 @@ private Object createByConstructorSignature(ResultSetWrapper rsw, Class<?> resul
 
 
 ### 懒加载实现原理
+
+延迟加载时序图：
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20select%20%E8%AF%AD%E5%8F%A5%E7%9A%84%E6%89%A7%E8%A1%8C/lazyLoading.png)
 
 **如果存在嵌套查询且开启了延迟加载，则为 resultObject 生成代理类**
 ```
@@ -1565,7 +1579,7 @@ private boolean applyPropertyMappings(ResultSetWrapper rsw, ResultMap resultMap,
 ```
 首先获取已映射的列名的集合，
 接着从ResultMapping获取 ResultMapping集合，
-![8586d14391eb497d4501991118cb8ea0.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p583)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20select%20%E8%AF%AD%E5%8F%A5%E7%9A%84%E6%89%A7%E8%A1%8C/resultMappings.png)
 
 然后遍历集合，处理每一个元素，接着从结果集中获取指定列的数据，
 最后将获取到的值设置到实体类对象中。
@@ -1607,7 +1621,7 @@ private Object getPropertyMappingValue(ResultSet rs, MetaObject metaResultObject
 </resultMap>
 ```
 即填充association属性，先看下解析结果
-![d5f8465767e13a342e7ffe3c49bbc594.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p585)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20select%20%E8%AF%AD%E5%8F%A5%E7%9A%84%E6%89%A7%E8%A1%8C/select%20resultMappings.png)
 
 源码：
 ```
@@ -1721,6 +1735,10 @@ private void callResultHandler(ResultHandler<?> resultHandler, DefaultResultCont
 ```
 
 ### 处理嵌套映射，resultMap 属性处理
+
+处理嵌套映射时序图：
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20select%20%E8%AF%AD%E5%8F%A5%E7%9A%84%E6%89%A7%E8%A1%8C/handleRowValuesForNestedResultMap.png)
+
 
 **处理嵌套映射 含有嵌套 resultMap 的列处理，通常是collection或者association**
 ```
@@ -1870,6 +1888,6 @@ private boolean applyNestedResultMappings(ResultSetWrapper rsw, ResultMap result
 遍历节点的子节点，如果存在嵌套节点，则获取嵌套 ResultMap 对象并填充嵌套节点的行数据。
 
 **嵌套resultMap结构**
-![dcbd8de23a8aa466f93edf6f54404313.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p586)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20select%20%E8%AF%AD%E5%8F%A5%E7%9A%84%E6%89%A7%E8%A1%8C/nested%20resultMap.png)
 
 通过 nestedResultMapId 属性判断是否寻找嵌套，存在则根据 nestedResultMapId 查询相应的 ResultMap 结构， 然后递归getRowValue。
