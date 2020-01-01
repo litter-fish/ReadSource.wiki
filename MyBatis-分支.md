@@ -4,4 +4,5 @@
 * [MyBatis 解析CRUD语句](https://github.com/litter-fish/ReadSource/wiki/MyBatis-%E8%A7%A3%E6%9E%90CRUD%E8%AF%AD%E5%8F%A5)
 * [MyBatis update、insert、delete方法调用](MyBatis--update%E3%80%81insert%E3%80%81delete%E6%96%B9%E6%B3%95%E8%B0%83%E7%94%A8)
 * [MyBatis select 语句的执行](https://github.com/litter-fish/ReadSource/wiki/MyBatis-select-%E8%AF%AD%E5%8F%A5%E7%9A%84%E6%89%A7%E8%A1%8C)
+* [MyBatis 缓存原理](https://github.com/litter-fish/ReadSource/wiki/MyBatis-%E7%BC%93%E5%AD%98%E5%8E%9F%E7%90%86)
 * [MyBatis 面试题](https://github.com/litter-fish/ReadSource/wiki/MyBatis-%E9%9D%A2%E8%AF%95%E9%A2%98)
