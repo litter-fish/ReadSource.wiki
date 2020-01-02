@@ -6,4 +6,5 @@
 * [MyBatis select 语句的执行](https://github.com/litter-fish/ReadSource/wiki/MyBatis-select-%E8%AF%AD%E5%8F%A5%E7%9A%84%E6%89%A7%E8%A1%8C)
 * [MyBatis 缓存原理](https://github.com/litter-fish/ReadSource/wiki/MyBatis-%E7%BC%93%E5%AD%98%E5%8E%9F%E7%90%86)
 * [MyBatis 插件逻辑](https://github.com/litter-fish/ReadSource/wiki/MyBatis-%E6%8F%92%E4%BB%B6%E9%80%BB%E8%BE%91)
+* [MyBatis 数据源原理](https://github.com/litter-fish/ReadSource/wiki/MyBatis-%E6%95%B0%E6%8D%AE%E6%BA%90%E5%8E%9F%E7%90%86)
 * [MyBatis 面试题](https://github.com/litter-fish/ReadSource/wiki/MyBatis-%E9%9D%A2%E8%AF%95%E9%A2%98)
