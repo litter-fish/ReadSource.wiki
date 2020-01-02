@@ -2,9 +2,9 @@
 
 MyBatis 支持三种数据源配置，分别为 UNPOOLED、POOLED 和 JNDI
 
-**UNPOOLED：**每次被请求时打开和关闭连接。
-**POOLED：**利用“池”的概念将 JDBC 连接对象组织起来，避免了创建新的连接实例时所必需的初始化和认证时间。
-**JNDI：**能在如 EJB 或应用服务器这类容器中使用，容器可以集中或在外部配置数据源，然后放置一个 JNDI 上下文的引用。
+1. **UNPOOLED** - 每次请求时都会重新打开和关闭新的连接。
+2. **POOLED** - 利用“池”的概念将 JDBC 连接对象组织起来，避免创建新的连接实例时所必需的初始化和认证时间。
+3. **JNDI** - 能在如 EJB 或应用服务器这类容器中使用，容器可以集中或在外部配置数据源，然后放置一个 JNDI 上下文的引用。
 
 ```
 <environments default="development">
@@ -23,7 +23,7 @@ MyBatis 支持三种数据源配置，分别为 UNPOOLED、POOLED 和 JNDI
 </environment></environments>
 ```
 ### 数据源类图
-![dd74f7e574657629a34228c140f3ca7c.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p94)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E6%95%B0%E6%8D%AE%E6%BA%90%E5%8E%9F%E7%90%86/DataSource.png)
 
 ### 数据源初始化过程
 
@@ -207,8 +207,7 @@ protected void openConnection() throws SQLException {
 ### 非池化数据源获取连接
 
 获取非池化连接的时序图：
-![65c2f1c9d9ecdca18da8441e75cd287f.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p610)
-
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E6%95%B0%E6%8D%AE%E6%BA%90%E5%8E%9F%E7%90%86/UnpooledDataSource.png)
 该种数据源不具有池化特性。该种数据源每次会返回一个新的数据库连接，而非复用旧的连接
 
 ```
@@ -381,7 +380,7 @@ class PooledConnection implements InvocationHandler {
 ```
 
 **池化数据连接的获取时序图：**
-![fe4d4542772af4e391b0438054ef66a0.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p611)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E6%95%B0%E6%8D%AE%E6%BA%90%E5%8E%9F%E7%90%86/PooledDataSource.png)
 
 时序图中只画出创建池连接的过程。
 
@@ -570,7 +569,7 @@ if (连接池中有空闲连接) {
 }
 ```
 popConnection 实现流程图
-![62cd1a25db57b558dcdaee014ff88ec2.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p95)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E6%95%B0%E6%8D%AE%E6%BA%90%E5%8E%9F%E7%90%86/popConnection.png)
 
 **创建一个新的 PooledConnection**
 ```
@@ -736,4 +735,4 @@ protected void pushConnection(PooledConnection conn) throws SQLException {
 }
 ```
 回收连接流程图
-![a99c49bf12f42ea689c660a3ee4ad77b.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p96)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E6%95%B0%E6%8D%AE%E6%BA%90%E5%8E%9F%E7%90%86/pushConnection.png)
