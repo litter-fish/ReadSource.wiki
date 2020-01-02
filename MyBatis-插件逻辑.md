@@ -93,10 +93,9 @@ public class MySqlPagingPlugin implements Interceptor {
 ## 原理
 
 植入插件和执行插件的时序图：
-![](https://github.com/litter-fish/ReadSource/tree/master/images/MyBatis%20%E6%8F%92%E4%BB%B6%E9%80%BB%E8%BE%91/plugin.png)
-
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E6%8F%92%E4%BB%B6%E9%80%BB%E8%BE%91/plugin.png)
 ### 解析插件配置
-![](https://github.com/litter-fish/ReadSource/tree/master/images/MyBatis%20%E6%8F%92%E4%BB%B6%E9%80%BB%E8%BE%91/addInterceptor.PNG)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E6%8F%92%E4%BB%B6%E9%80%BB%E8%BE%91/addInterceptor.PNG)
 
 ```
 public class XMLConfigBuilder extends BaseBuilder {
@@ -302,7 +301,7 @@ public Object proceed() throws InvocationTargetException, IllegalAccessException
 }
 ```
 ### 加入插件后的session
-![](https://github.com/litter-fish/ReadSource/tree/master/images/MyBatis%20%E6%8F%92%E4%BB%B6%E9%80%BB%E8%BE%91/session.PNG)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/MyBatis%20%E6%8F%92%E4%BB%B6%E9%80%BB%E8%BE%91/session.PNG)
 
 
 
