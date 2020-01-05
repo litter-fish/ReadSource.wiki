@@ -51,7 +51,7 @@ public abstract class AbstractQueuedSynchronizer
      //省略其他代码......
 }
 ```
-![6e0ba42369f194f87476b804060bedd6.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p296)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/JAVA%20%E9%94%81%E7%9A%84%E5%AE%9E%E7%8E%B0%E5%8E%9F%E7%90%86/155337_vzcf_2927759.png)
 
 **Node 的结构**
 ```
@@ -124,7 +124,7 @@ static final class Node {
 * 0状态：值为0，代表初始化状态。
 
 ### ReentrantLock与AQS的关系
-![314d6e99852492bc9f954716efe23552.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p297)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/JAVA%20%E9%94%81%E7%9A%84%E5%AE%9E%E7%8E%B0%E5%8E%9F%E7%90%86/155508_9G2H_2927759.png)
 
 * AbstractOwnableSynchronizer：抽象类，定义了存储独占当前锁的线程和获取的方法
 * AbstractQueuedSynchronizer：抽象类，AQS框架核心类
@@ -191,7 +191,7 @@ public void lock() {
 ### 非公平锁加锁
 
 获取锁的时序图：
-![f04df20c051f7bbbba7d0e3857a138eb.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p638)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/JAVA%20%E9%94%81%E7%9A%84%E5%AE%9E%E7%8E%B0%E5%8E%9F%E7%90%86/ReentrantLockLock.png)
 
 **非公平加锁操作**
 ```
@@ -313,7 +313,7 @@ private Node enq(final Node node) {
 * 如果队列已存在，则将新结点node添加到队尾。
 从上面代码可以看出head节点本身不会存储任何数据，只是起到牵头节点的作用。而tail节点永远指向尾节点
 
-![cf3c8844146a7599ab1c0138d9faa071.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p298)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/JAVA%20%E9%94%81%E7%9A%84%E5%AE%9E%E7%8E%B0%E5%8E%9F%E7%90%86/155911_QeDi_2927759.png)
 
 **节点的自旋操作**
 添加到同步队列后，结点就会进入一个自旋过程，即每个结点都在观察时机待条件满足获取同步状态，然后从同步队列退出并结束自旋
@@ -358,7 +358,7 @@ private void setHead(Node node) {
 }
 ```
 
-![d667b55e9676156fcded4485fbac7118.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p299)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/JAVA%20%E9%94%81%E7%9A%84%E5%AE%9E%E7%8E%B0%E5%8E%9F%E7%90%86/160020_cuw7_2927759.png)
 
 **判断当前结点的前驱结点是否为SIGNAL状态**
 ```
@@ -397,7 +397,7 @@ private final boolean parkAndCheckInterrupt() {
 ```
 
 **获取锁的流程操作**
-![b6d6289528fcac9872829b6f1e939a3f.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p300)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/JAVA%20%E9%94%81%E7%9A%84%E5%AE%9E%E7%8E%B0%E5%8E%9F%E7%90%86/160119_iRBI_2927759.png)
 
 ### lockInterruptibly()、tryLock()方法
 该方法最终都胡调用 doAcquireInterruptibly
@@ -437,7 +437,7 @@ if (shouldParkAfterFailedAcquire(p, node) &&
 ### 解锁操作
 
 解锁时序图：
-![686036f347ffff8f6e8513f1db4b31da.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p640)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/JAVA%20%E9%94%81%E7%9A%84%E5%AE%9E%E7%8E%B0%E5%8E%9F%E7%90%86/Reentrantlock.png)
 
 **unlock解锁操作**
 ```
