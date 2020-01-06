@@ -61,7 +61,7 @@ sharedCount(int c)用于获取共享锁的重入次数，它的实现是将传�
 exclusiveCount(int c)用于获取独占锁的重入次数，它的实现是将传入的c（具体使用中会传入state）和EXCLUSIVE_MASK做与计算操作，计算后c值的高16位会被置为0，得到的低16位就是独占锁的重入次数。
 
 下图是对上述各类值和操作的示意图：
-![39287999fa7356d8269797844191fbda.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p641)
+![39287999fa7356d8269797844191fbda.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/ReentrantReadWriteLock%20%E5%AE%9E%E7%8E%B0%E5%88%86%E6%9E%90/%E5%80%BC%E5%92%8C%E6%93%8D%E4%BD%9C%E7%9A%84%E7%A4%BA%E6%84%8F%E5%9B%BE.jpg)
 
 ReentrantReadWriteLock对state的整体结构：
 ```
