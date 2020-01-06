@@ -38,7 +38,7 @@ supportedApplicationListener: 变量用于表示当前的 Spring 容器是否支
 ### 导出服务 export 方法
 
 导出服务时序图：
-![1afb0b892af15235ab328eaab058995d.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p644)
+![1afb0b892af15235ab328eaab058995d.png](https://github.com/litter-fish/ReadSource/tree/master/images/dubbo%E5%AF%BC%E5%87%BA%E6%9C%8D%E5%8A%A1/exportService.png)
 
 ```
 public synchronized void export() {
@@ -594,7 +594,7 @@ private void doExportUrlsFor1Protocol(
 ### Invoker 创建过程
 
 创建Invoker过程时序图：
-![2ca885649d5db73be31a74fdd8fc88ad.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p645)
+![2ca885649d5db73be31a74fdd8fc88ad.png](https://github.com/litter-fish/ReadSource/tree/master/images/dubbo%E5%AF%BC%E5%87%BA%E6%9C%8D%E5%8A%A1/getInvoker.png)
 
 >Invoker 是实体域，它是 Dubbo 的核心模型，其它模型都向它靠扰，或转换成它，它代表一个可执行体，可向它发起 invoke 调用，它有可能是一个本地的实现，也可能是一个远程的实现，也可能一个集群实现。
 
@@ -1255,7 +1255,7 @@ public <T> Exporter<T> export(Invoker<T> invoker) throws RpcException {
 **打开服务**
 
 创建netty服务时序图：
-![83486642a3a8f260f1d66cc2ea6c654b.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p646)
+![83486642a3a8f260f1d66cc2ea6c654b.png](https://github.com/litter-fish/ReadSource/tree/master/images/dubbo%E5%AF%BC%E5%87%BA%E6%9C%8D%E5%8A%A1/createServer.png)
 
 ```
 /**
@@ -1521,7 +1521,7 @@ protected void doOpen() throws Throwable {
 
 ### 服务注册
 注册服务时序图：
-![6d2d7b3603bc8d105dba4514c91235f4.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p648)
+![6d2d7b3603bc8d105dba4514c91235f4.png](https://github.com/litter-fish/ReadSource/tree/master/images/dubbo%E5%AF%BC%E5%87%BA%E6%9C%8D%E5%8A%A1/register.png)
 
 ```
 public <T> Exporter<T> export(final Invoker<T> originInvoker)
@@ -1795,4 +1795,4 @@ public void create(String path, boolean ephemeral) {
 ```
 
 订阅时序图：
-![c7fa9952d2cb293d05626835c666fa03.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p647)
+![c7fa9952d2cb293d05626835c666fa03.png](https://github.com/litter-fish/ReadSource/tree/master/images/dubbo%E5%AF%BC%E5%87%BA%E6%9C%8D%E5%8A%A1/subscribe.png)
