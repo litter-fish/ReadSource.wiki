@@ -34,7 +34,7 @@ public class ConditionObject implements Condition, java.io.Serializable {
 ```
 
 在ConditionObject中其实也维护了一个队列，我们称之为条件队列。这个队列中的节点也是由AQS内部类Node实现的，节点记录了所有调用await()操作的线程；在上面列出的ConditionObject的变量中，firstWaiter指向了条件队列的头节点，lastWaiter指向了条件队列的尾节点。需要注意的是，每一个ConditionObject的实例，都将单独维护一个条件队列。条件队列的大致结构示意图如下：
-![55177442dd5a7ddfd88747d6f46db746.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p642)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Condition%20%E5%AE%9E%E7%8E%B0%E5%8E%9F%E7%90%86/%E6%9D%A1%E4%BB%B6%E9%98%9F%E5%88%97%E7%9A%84%E5%A4%A7%E8%87%B4%E7%BB%93%E6%9E%84.jpg)
 
 条件队列与之前涉及的等待队列非常类似，不同点在于：
 1. 等待队列由AQS直接维护；条件队列由ConditionObject维护；
@@ -44,7 +44,7 @@ public class ConditionObject implements Condition, java.io.Serializable {
 ### await()操作
 
 await的时序图：
-![3910c57077df8c6885ba85185845072e.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p643)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Condition%20%E5%AE%9E%E7%8E%B0%E5%8E%9F%E7%90%86/await.jpg)
 
 在使用Condition时，我们只需要在某个线程的代码内调用Condition实例的await()操作就可以使当前线程进入等待状态，Condition提供了多种await()方法：
 1. 普通await()方法，会抛出InterruptedException异常。
