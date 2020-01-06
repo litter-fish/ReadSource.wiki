@@ -37,6 +37,9 @@ supportedApplicationListener: 变量用于表示当前的 Spring 容器是否支
 
 ### 导出服务 export 方法
 
+导出服务时序图：
+![1afb0b892af15235ab328eaab058995d.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p644)
+
 ```
 public synchronized void export() {
     if (provider != null) {
@@ -589,6 +592,9 @@ private void doExportUrlsFor1Protocol(
 对于远程服务的导出，首先会为服务提供类(ref)生成 Invoker，接着导出服务，并生成 Exporter
 
 ### Invoker 创建过程
+
+创建Invoker过程时序图：
+![2ca885649d5db73be31a74fdd8fc88ad.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p645)
 
 >Invoker 是实体域，它是 Dubbo 的核心模型，其它模型都向它靠扰，或转换成它，它代表一个可执行体，可向它发起 invoke 调用，它有可能是一个本地的实现，也可能是一个远程的实现，也可能一个集群实现。
 
@@ -1247,6 +1253,10 @@ public <T> Exporter<T> export(Invoker<T> invoker) throws RpcException {
 * 接着会根据url启动服务器，打开一个TCP长连接
 
 **打开服务**
+
+创建netty服务时序图：
+![83486642a3a8f260f1d66cc2ea6c654b.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p646)
+
 ```
 /**
  - 打开服务
@@ -1510,6 +1520,9 @@ protected void doOpen() throws Throwable {
 ```
 
 ### 服务注册
+注册服务时序图：
+![6d2d7b3603bc8d105dba4514c91235f4.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p648)
+
 ```
 public <T> Exporter<T> export(final Invoker<T> originInvoker)
         throws RpcException {
@@ -1780,3 +1793,6 @@ public void create(String path, boolean ephemeral) {
     }
 }
 ```
+
+订阅时序图：
+![c7fa9952d2cb293d05626835c666fa03.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p647)
