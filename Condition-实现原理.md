@@ -44,7 +44,7 @@ public class ConditionObject implements Condition, java.io.Serializable {
 ### await()操作
 
 await的时序图：
-![](https://github.com/litter-fish/ReadSource/blob/master/images/Condition%20%E5%AE%9E%E7%8E%B0%E5%8E%9F%E7%90%86/await.jpg)
+![](https://github.com/litter-fish/ReadSource/blob/master/images/Condition%20%E5%AE%9E%E7%8E%B0%E5%8E%9F%E7%90%86/await.png)
 
 在使用Condition时，我们只需要在某个线程的代码内调用Condition实例的await()操作就可以使当前线程进入等待状态，Condition提供了多种await()方法：
 1. 普通await()方法，会抛出InterruptedException异常。
