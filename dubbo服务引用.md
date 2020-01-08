@@ -1,5 +1,8 @@
 ### 服务引用原理
 
+服务引用时序图：
+![3238e6e5b4f1d02c06afcd18406f451a.png](https://github.com/litter-fish/ReadSource/blob/master/images/dubbo%E6%9C%8D%E5%8A%A1%E5%BC%95%E7%94%A8/refService.png)
+
 **Dubbo 服务引用的时机：**
 
 第一个是在 Spring 容器调用 ReferenceBean 的 afterPropertiesSet 方法时引用服务
@@ -422,8 +425,594 @@ private T createProxy(Map<String, String> map) {
         2.2.5. 如果urls存在多个，先获取所有的 Invoker，然后创建 StaticDirectory 实例，并由 Cluster 对多个 Invoker 进行合并
 3. 构建 Invoker 实例后接着生成代理类
 
-### 创建 Invoker
+### 注册中心处理：创建 Invoker
+
+**调用 RegistryProtocol 的 refer 构建 Invoker 实例**
+
+先经过过滤器的处理
 ```
+// com/alibaba/dubbo/rpc/protocol/ProtocolFilterWrapper.java
+public <T> Invoker<T> refer(Class<T> type, URL url) throws RpcException {
+    // 向注册中心引用服务的时候并不会进行filter调用链
+    if (Constants.REGISTRY_PROTOCOL.equals(url.getProtocol())) {
+        return protocol.refer(type, url);
+    }
+    return buildInvokerChain(protocol.refer(type, url), Constants.REFERENCE_FILTER_KEY, Constants.CONSUMER);
+}
+```
+
+再经过监听器的处理
+```
+// com/alibaba/dubbo/rpc/protocol/ProtocolListenerWrapper.java
+public <T> Invoker<T> refer(Class<T> type, URL url) throws RpcException {
+    // 注册中心处理
+    if (Constants.REGISTRY_PROTOCOL.equals(url.getProtocol())) {
+        return protocol.refer(type, url);
+    }
+    return new ListenerInvokerWrapper<T>(protocol.refer(type, url),
+            Collections.unmodifiableList(
+                    ExtensionLoader.getExtensionLoader(InvokerListener.class)
+                            .getActivateExtension(url, Constants.INVOKER_LISTENER_KEY)));
+}
+```
+
+注册中心处理
+```
+// com/alibaba/dubbo/registry/integration/RegistryProtocol.java
+public <T> Invoker<T> refer(Class<T> type, URL url) throws RpcException {
+    // 取 registry 参数值，并将其设置为协议头
+    url = url.setProtocol(url.getParameter(Constants.REGISTRY_KEY, Constants.DEFAULT_REGISTRY)).removeParameter(Constants.REGISTRY_KEY);
+    // 获取注册中心实例
+    Registry registry = registryFactory.getRegistry(url);
+    if (RegistryService.class.equals(type)) {
+        return proxyFactory.getInvoker((T) registry, type, url);
+    }
+
+    // group="a,b" or group="*"
+    // 将 url 查询字符串转为 Map
+    Map<String, String> qs = StringUtils.parseQueryString(url.getParameterAndDecoded(Constants.REFER_KEY));
+    // 获取 group 配置
+    String group = qs.get(Constants.GROUP_KEY);
+    if (group != null && group.length() > 0) {
+        if ((Constants.COMMA_SPLIT_PATTERN.split(group)).length > 1
+                || "*".equals(group)) {
+            // 通过 SPI 加载 MergeableCluster 实例，并调用 doRefer 继续执行服务引用逻辑
+            return doRefer(getMergeableCluster(), registry, type, url);
+        }
+    }
+    // 调用 doRefer 继续执行服务引用逻辑
+    return doRefer(cluster, registry, type, url);
+}
+```
+
+执行服务引用
+```
+// com/alibaba/dubbo/registry/integration/RegistryProtocol.java
+private <T> Invoker<T> doRefer(Cluster cluster, Registry registry, Class<T> type, URL url) {
+    // 创建 RegistryDirectory 实例
+    RegistryDirectory<T> directory = new RegistryDirectory<T>(type, url);
+    // 设置注册中心和协议
+    directory.setRegistry(registry);
+    directory.setProtocol(protocol);
+    // all attributes of REFER_KEY
+    Map<String, String> parameters = new HashMap<String, String>(directory.getUrl().getParameters());
+    // 生成服务消费者链接
+    URL subscribeUrl = new URL(Constants.CONSUMER_PROTOCOL, parameters.remove(Constants.REGISTER_IP_KEY), 0, type.getName(), parameters);
+
+    if (!Constants.ANY_VALUE.equals(url.getServiceInterface())
+            && url.getParameter(Constants.REGISTER_KEY, true)) {
+        // 注册服务消费者，在 consumers 目录下新节点
+        registry.register(subscribeUrl.addParameters(Constants.CATEGORY_KEY, Constants.CONSUMERS_CATEGORY,
+                Constants.CHECK_KEY, String.valueOf(false)));
+    }
+    // 订阅 providers、configurators、routers 等节点数据
+    directory.subscribe(subscribeUrl.addParameter(Constants.CATEGORY_KEY,
+            Constants.PROVIDERS_CATEGORY
+                    + "," + Constants.CONFIGURATORS_CATEGORY
+                    + "," + Constants.ROUTERS_CATEGORY));
+
+    // 一个注册中心可能有多个服务提供者，因此这里需要将多个服务提供者合并为一个
+    Invoker invoker = cluster.join(directory);
+    ProviderConsumerRegTable.registerConsumer(invoker, url, subscribeUrl, directory);
+    return invoker;
+}
+```
+首先创建 RegistryDirectory 实例，
+接着生成服务消费者链接，
+然后注册服务消费者，在 consumers 目录下增加节点，
+接着订阅 providers、configurators、routers 等节点数据变更，
+最后将多个服务提供者合并为一个。
+
+注册服务消费者
+```
+// com/alibaba/dubbo/registry/support/FailbackRegistry.java
+public void register(URL url) {
+    super.register(url);
+    failedRegistered.remove(url);
+    failedUnregistered.remove(url);
+    try {
+        // Sending a registration request to the server side
+        // 模板方法，由子类实现
+        doRegister(url);
+    } catch (Exception e) {
+        // 。。。。。。
+
+        // Record a failed registration request to a failed list, retry regularly
+        // 记录注册失败的链接
+        failedRegistered.add(url);
+    }
+}
+```
+
+通过 Zookeeper 客户端创建节点
+```
+// com/alibaba/dubbo/registry/zookeeper/ZookeeperRegistry.java
+protected void doRegister(URL url) {
+    try {
+        // 通过 Zookeeper 客户端创建节点，节点路径由 toUrlPath 方法生成，路径格式如下:
+        //   /${group}/${serviceInterface}/providers/${url}
+        // 比如
+        //   /dubbo/org.apache.dubbo.DemoService/providers/dubbo%3A%2F%2F127.0.0.1......
+        zkClient.create(toUrlPath(url), url.getParameter(Constants.DYNAMIC_KEY, true));
+    } catch (Throwable e) {
+        throw new RpcException("Failed to register " + url + " to zookeeper " + getUrl() + ", cause: " + e.getMessage(), e);
+    }
+}
+```
+
+订阅 providers、configurators、routers 等节点数据变更
+```
+// com/alibaba/dubbo/registry/integration/RegistryDirectory.java
+public void subscribe(URL url) {
+    setConsumerUrl(url);
+    registry.subscribe(url, this);
+}
+```
+
+订阅请求
+```
+public void subscribe(URL url, NotifyListener listener) {
+    super.subscribe(url, listener);
+    removeFailedSubscribed(url, listener);
+    try {
+        // Sending a subscription request to the server side
+        // 发生订阅请求给服务器
+        doSubscribe(url, listener);
+    } catch (Exception e) {
+        // 。。。。。。
+
+        // Record a failed registration request to a failed list, retry regularly
+        addFailedSubscribed(url, listener);
+    }
+}
+```
+
+发生订阅请求给服务器
+```
+protected void doSubscribe(final URL url, final NotifyListener listener) {
+    try {
+        if (Constants.ANY_VALUE.equals(url.getServiceInterface())) {
+            // 略
+        } else {
+            List<URL> urls = new ArrayList<URL>();
+            for (String path : toCategoriesPath(url)) {
+                ConcurrentMap<NotifyListener, ChildListener> listeners = zkListeners.get(url);
+                if (listeners == null) {
+                    zkListeners.putIfAbsent(url, new ConcurrentHashMap<NotifyListener, ChildListener>());
+                    listeners = zkListeners.get(url);
+                }
+                ChildListener zkListener = listeners.get(listener);
+                if (zkListener == null) {
+                    // 设置监听回调
+                    listeners.putIfAbsent(listener, new ChildListener() {
+                        @Override
+                        public void childChanged(String parentPath, List<String> currentChilds) {
+                            ZookeeperRegistry.this.notify(url, listener, toUrlsWithEmpty(url, parentPath, currentChilds));
+                        }
+                    });
+                    zkListener = listeners.get(listener);
+                }
+                // 创建节点，path = /dubbo/com.alibaba.dubbo.demo.DemoService/configurators
+                zkClient.create(path, false);
+                // 设置path的监听
+                List<String> children = zkClient.addChildListener(path, zkListener);
+                if (children != null) {
+                    urls.addAll(toUrlsWithEmpty(url, path, children));
+                }
+            }
+            // 通知节点变更
+            notify(url, listener, urls);
+        }
+    } catch (Throwable e) {
+        throw new RpcException("Failed to subscribe " + url + " to zookeeper " + getUrl() + ", cause: " + e.getMessage(), e);
+    }
+}
+```
+
+通知节点变更
+```
+// com/alibaba/dubbo/registry/support/FailbackRegistry.java
+protected void notify(URL url, NotifyListener listener, List<URL> urls) {
+    if (url == null) {
+        throw new IllegalArgumentException("notify url == null");
+    }
+    if (listener == null) {
+        throw new IllegalArgumentException("notify listener == null");
+    }
+    try {
+        // 执行通知节点变更
+        doNotify(url, listener, urls);
+    } catch (Exception t) {
+        // Record a failed registration request to a failed list, retry regularly
+        Map<NotifyListener, List<URL>> listeners = failedNotified.get(url);
+        if (listeners == null) {
+            failedNotified.putIfAbsent(url, new ConcurrentHashMap<NotifyListener, List<URL>>());
+            listeners = failedNotified.get(url);
+        }
+        listeners.put(listener, urls);
+        logger.error("Failed to notify for subscribe " + url + ", waiting for retry, cause: " + t.getMessage(), t);
+    }
+}
+```
+
+委托父类执行通知节点变更
+```
+// com/alibaba/dubbo/registry/support/FailbackRegistry.java
+protected void doNotify(URL url, NotifyListener listener, List<URL> urls) {
+    super.notify(url, listener, urls);
+}
+```
+
+执行通知节点变更
+```
+protected void notify(URL url, NotifyListener listener, List<URL> urls) {
+    if (url == null) {
+        throw new IllegalArgumentException("notify url == null");
+    }
+    if (listener == null) {
+        throw new IllegalArgumentException("notify listener == null");
+    }
+    if ((urls == null || urls.isEmpty())
+            && !Constants.ANY_VALUE.equals(url.getServiceInterface())) {
+        logger.warn("Ignore empty notify urls for subscribe url " + url);
+        return;
+    }
+    if (logger.isInfoEnabled()) {
+        logger.info("Notify urls for subscribe url " + url + ", urls: " + urls);
+    }
+    Map<String, List<URL>> result = new HashMap<String, List<URL>>();
+    for (URL u : urls) {
+        if (UrlUtils.isMatch(url, u)) {
+            String category = u.getParameter(Constants.CATEGORY_KEY, Constants.DEFAULT_CATEGORY);
+            List<URL> categoryList = result.get(category);
+            if (categoryList == null) {
+                categoryList = new ArrayList<URL>();
+                result.put(category, categoryList);
+            }
+            categoryList.add(u);
+        }
+    }
+    if (result.size() == 0) {
+        return;
+    }
+    Map<String, List<URL>> categoryNotified = notified.get(url);
+    if (categoryNotified == null) {
+        notified.putIfAbsent(url, new ConcurrentHashMap<String, List<URL>>());
+        categoryNotified = notified.get(url);
+    }
+    for (Map.Entry<String, List<URL>> entry : result.entrySet()) {
+        String category = entry.getKey();
+        List<URL> categoryList = entry.getValue();
+        categoryNotified.put(category, categoryList);
+        // 更新本地的缓存文件
+        saveProperties(url);
+        // listener --> RegistryProtocol$OverrideListener
+        listener.notify(categoryList);
+    }
+}
+```
+
+对于服务引用，urls里面包含：PROVIDERS、ROUTERS、CONFIGURATORS等url
+
+
+更新本地的缓存文件
+```
+// com/alibaba/dubbo/registry/support/AbstractRegistry.java
+private void saveProperties(URL url) {
+    if (file == null) {
+        return;
+    }
+
+    try {
+        StringBuilder buf = new StringBuilder();
+        Map<String, List<URL>> categoryNotified = notified.get(url);
+        if (categoryNotified != null) {
+            for (List<URL> us : categoryNotified.values()) {
+                for (URL u : us) {
+                    if (buf.length() > 0) {
+                        buf.append(URL_SEPARATOR);
+                    }
+                    buf.append(u.toFullString());
+                }
+            }
+        }
+        properties.setProperty(url.getServiceKey(), buf.toString());
+        long version = lastCacheChanged.incrementAndGet();
+        if (syncSaveFile) {
+            doSaveProperties(version);
+        } else {
+            // 线程池中执行文件的写入操作
+            registryCacheExecutor.execute(new SaveProperties(version));
+        }
+    } catch (Throwable t) {
+        logger.warn(t.getMessage(), t);
+    }
+}
+```
+
+写缓存文件
+```
+// com/alibaba/dubbo/registry/support/AbstractRegistry.java
+public void doSaveProperties(long version) {
+    if (version < lastCacheChanged.get()) {
+        return;
+    }
+    if (file == null) {
+        return;
+    }
+    // Save
+    try {
+        // 创建锁文件
+        File lockfile = new File(file.getAbsolutePath() + ".lock");
+        if (!lockfile.exists()) {
+            lockfile.createNewFile();
+        }
+        // 打开锁文件，确保只有一个线程能够创、删锁文件。
+        RandomAccessFile raf = new RandomAccessFile(lockfile, "rw");
+        try {
+            FileChannel channel = raf.getChannel();
+            try {
+                FileLock lock = channel.tryLock();
+                if (lock == null) {
+                    throw new IOException("Can not lock the registry cache file " + file.getAbsolutePath() + ", ignore and retry later, maybe multi java process use the file, please config: dubbo.registry.file=xxx.properties");
+                }
+                // Save
+                try {
+                    if (!file.exists()) {
+                        file.createNewFile();
+                    }
+                    FileOutputStream outputFile = new FileOutputStream(file);
+                    try {
+                        // 写缓存内容
+                        properties.store(outputFile, "Dubbo Registry Cache");
+                    } finally {
+                        outputFile.close();
+                    }
+                } finally {
+                    lock.release();
+                }
+            } finally {
+                channel.close();
+            }
+        } finally {
+            raf.close();
+        }
+    } catch (Throwable e) {
+        if (version < lastCacheChanged.get()) {
+            return;
+        } else {
+            registryCacheExecutor.execute(new SaveProperties(lastCacheChanged.incrementAndGet()));
+        }
+        logger.warn("Failed to save registry store file, cause: " + e.getMessage(), e);
+    }
+}
+```
+
+接收服务变更通知
+```
+// com/alibaba/dubbo/registry/integration/RegistryDirectory.java
+public synchronized void notify(List<URL> urls) {
+    // 定义三个集合，分别用于存放服务提供者 url，路由 url，配置器 url
+    List<URL> invokerUrls = new ArrayList<URL>();
+    List<URL> routerUrls = new ArrayList<URL>();
+    List<URL> configuratorUrls = new ArrayList<URL>();
+    for (URL url : urls) {
+        String protocol = url.getProtocol();
+        // 获取 category 参数
+        String category = url.getParameter(Constants.CATEGORY_KEY, Constants.DEFAULT_CATEGORY);
+        // 根据 category 参数将 url 分别放到不同的列表中
+        if (Constants.ROUTERS_CATEGORY.equals(category)
+                || Constants.ROUTE_PROTOCOL.equals(protocol)) {
+            // 添加路由器 url
+            routerUrls.add(url);
+        } else if (Constants.CONFIGURATORS_CATEGORY.equals(category)
+                || Constants.OVERRIDE_PROTOCOL.equals(protocol)) {
+            // 添加配置器 url
+            configuratorUrls.add(url);
+        } else if (Constants.PROVIDERS_CATEGORY.equals(category)) {
+            // 添加服务提供者 url
+            invokerUrls.add(url);
+        } else {
+            // 忽略不支持的 category
+            logger.warn("Unsupported category " + category + " in notified url: " + url + " from registry " + getUrl().getAddress() + " to consumer " + NetUtils.getLocalHost());
+        }
+    }
+    // configurators
+    if (configuratorUrls != null && !configuratorUrls.isEmpty()) {
+        // 将 url 转成 Configurator
+        this.configurators = toConfigurators(configuratorUrls);
+    }
+    // routers
+    if (routerUrls != null && !routerUrls.isEmpty()) {
+        // 将 url 转成 Router
+        List<Router> routers = toRouters(routerUrls);
+        if (routers != null) { // null - do nothing
+            setRouters(routers);
+        }
+    }
+    List<Configurator> localConfigurators = this.configurators; // local reference
+    // merge override parameters
+    this.overrideDirectoryUrl = directoryUrl;
+    if (localConfigurators != null && !localConfigurators.isEmpty()) {
+        for (Configurator configurator : localConfigurators) {
+            // 配置 overrideDirectoryUrl
+            this.overrideDirectoryUrl = configurator.configure(overrideDirectoryUrl);
+        }
+    }
+    // providers
+    // 刷新 Invoker 列表
+    refreshInvoker(invokerUrls);
+}
+```
+首先将URL进行分组，然后根据分组内容，将 url 转成 Configurator、Router，
+最后刷新 Invoker 列表
+
+刷新 Invoker 列表
+```
+// com/alibaba/dubbo/registry/integration/RegistryDirectory.java
+private void refreshInvoker(List<URL> invokerUrls) {
+
+    // invokerUrls 仅有一个元素，且 url 协议头为 empty，此时表示禁用所有服务
+    if (invokerUrls != null && invokerUrls.size() == 1 && invokerUrls.get(0) != null
+            && Constants.EMPTY_PROTOCOL.equals(invokerUrls.get(0).getProtocol())) {
+        // 设置 forbidden 为 true
+        this.forbidden = true; // Forbid to access
+        this.methodInvokerMap = null; // Set the method invoker map to null
+        // 销毁所有 Invoker
+        destroyAllInvokers(); // Close all invokers
+    } else {
+        this.forbidden = false; // Allow to access
+        Map<String, Invoker<T>> oldUrlInvokerMap = this.urlInvokerMap; // local reference
+        if (invokerUrls.isEmpty() && this.cachedInvokerUrls != null) {
+            // 添加缓存 url 到 invokerUrls 中
+            invokerUrls.addAll(this.cachedInvokerUrls);
+        } else {
+            this.cachedInvokerUrls = new HashSet<URL>();
+            // 缓存 invokerUrls
+            this.cachedInvokerUrls.addAll(invokerUrls);//Cached invoker urls, convenient for comparison
+        }
+        if (invokerUrls.isEmpty()) {
+            return;
+        }
+        // 将 url 转成 Invoker
+        Map<String, Invoker<T>> newUrlInvokerMap = toInvokers(invokerUrls);// Translate url list to Invoker map
+        // 将 newUrlInvokerMap 转成方法名到 Invoker 列表的映射
+        Map<String, List<Invoker<T>>> newMethodInvokerMap = toMethodInvokers(newUrlInvokerMap); // Change method name to map Invoker Map
+        // state change
+        // If the calculation is wrong, it is not processed.
+        // 转换出错，直接打印异常，并返回
+        if (newUrlInvokerMap == null || newUrlInvokerMap.size() == 0) {
+            logger.error(new IllegalStateException("urls to invokers error .invokerUrls.size :" + invokerUrls.size() + ", invoker.size :0. urls :" + invokerUrls.toString()));
+            return;
+        }
+        // 合并多个组的 Invoker
+        this.methodInvokerMap = multiGroup ? toMergeMethodInvokerMap(newMethodInvokerMap) : newMethodInvokerMap;
+        this.urlInvokerMap = newUrlInvokerMap;
+        try {
+            // 销毁无用 Invoker
+            destroyUnusedInvokers(oldUrlInvokerMap, newUrlInvokerMap); // Close the unused Invoker
+        } catch (Exception e) {
+            logger.warn("destroyUnusedInvokers error. ", e);
+        }
+    }
+}
+```
+
+将 url 转成 Invoker
+```
+// com/alibaba/dubbo/registry/integration/RegistryDirectory.java
+private Map<String, Invoker<T>> toInvokers(List<URL> urls) {
+    Map<String, Invoker<T>> newUrlInvokerMap = new HashMap<String, Invoker<T>>();
+    if (urls == null || urls.isEmpty()) {
+        return newUrlInvokerMap;
+    }
+    Set<String> keys = new HashSet<String>();
+    // 获取服务消费端配置的协议
+    String queryProtocols = this.queryMap.get(Constants.PROTOCOL_KEY);
+    for (URL providerUrl : urls) {
+        // If protocol is configured at the reference side, only the matching protocol is selected
+        if (queryProtocols != null && queryProtocols.length() > 0) {
+            boolean accept = false;
+            String[] acceptProtocols = queryProtocols.split(",");
+            // 检测服务提供者协议是否被服务消费者所支持
+            for (String acceptProtocol : acceptProtocols) {
+                if (providerUrl.getProtocol().equals(acceptProtocol)) {
+                    accept = true;
+                    break;
+                }
+            }
+            if (!accept) {
+                // 若服务消费者协议头不被消费者所支持，则忽略当前 providerUrl
+                continue;
+            }
+        }
+        // 忽略 empty 协议
+        if (Constants.EMPTY_PROTOCOL.equals(providerUrl.getProtocol())) {
+            continue;
+        }
+
+        // 通过 SPI 检测服务端协议是否被消费端支持，不支持则抛出异常
+        if (!ExtensionLoader.getExtensionLoader(Protocol.class).hasExtension(providerUrl.getProtocol())) {
+            logger.error(new IllegalStateException("Unsupported protocol " + providerUrl.getProtocol() + " in notified url: " + providerUrl + " from registry " + getUrl().getAddress() + " to consumer " + NetUtils.getLocalHost()
+                    + ", supported protocol: " + ExtensionLoader.getExtensionLoader(Protocol.class).getSupportedExtensions()));
+            continue;
+        }
+
+        // 合并 url
+        URL url = mergeUrl(providerUrl);
+
+        String key = url.toFullString(); // The parameter urls are sorted
+        // 忽略重复 url
+        if (keys.contains(key)) { // Repeated url
+            continue;
+        }
+        keys.add(key);
+        // Cache key is url that does not merge with consumer side parameters, regardless of how the consumer combines parameters, if the server url changes, then refer again
+        // 将本地 Invoker 缓存赋值给 localUrlInvokerMap
+        Map<String, Invoker<T>> localUrlInvokerMap = this.urlInvokerMap; // local reference
+        // 获取与 url 对应的 Invoker
+        Invoker<T> invoker = localUrlInvokerMap == null ? null : localUrlInvokerMap.get(key);
+        // 缓存未命中
+        if (invoker == null) { // Not in the cache, refer again
+            try {
+                boolean enabled = true;
+                if (url.hasParameter(Constants.DISABLED_KEY)) {
+                    // 获取 disable 配置，取反，然后赋值给 enable 变量
+                    enabled = !url.getParameter(Constants.DISABLED_KEY, false);
+                } else {
+                    // 获取 enable 配置，并赋值给 enable 变量
+                    enabled = url.getParameter(Constants.ENABLED_KEY, true);
+                }
+                if (enabled) {
+                    // 调用 refer 获取 Invoker
+                    invoker = new InvokerDelegate<T>(protocol.refer(serviceType, url), url, providerUrl);
+                }
+            } catch (Throwable t) {
+                logger.error("Failed to refer invoker for interface:" + serviceType + ",url:(" + url + ")" + t.getMessage(), t);
+            }
+            if (invoker != null) { // Put new invoker in cache
+                // 缓存 Invoker 实例
+                newUrlInvokerMap.put(key, invoker);
+            }
+        // 缓存命中
+        } else {
+            // 将 invoker 存储到 newUrlInvokerMap 中
+            newUrlInvokerMap.put(key, invoker);
+        }
+    }
+    keys.clear();
+    return newUrlInvokerMap;
+}
+```
+
+首先遍历URL集合，过滤掉消费者不支持的和协议为empty的URL，然后调用 refer 获取 Invoker，最后缓存 Invoker 实例。
+
+
+### 协议处理：创建 Invoker
+调用 refer 获取 Invoker，同样经过ProtocolFilterWrapper、ProtocolListenerWrapper，
+经过ProtocolFilterWrapper时会创建一个过滤器链。
+```
+// 
 /**
  - Invoker 是 Dubbo 的核心模型，代表一个可执行体。
  - 在服务提供方，Invoker 用于调用服务提供类。
@@ -440,6 +1029,9 @@ public <T> Invoker<T> refer(Class<T> serviceType, URL url)
 }
 ```
 上述代码关键点在于 getClients 此方法主要用于获取客户端的实例。
+
+获取客户端实例时序图：
+![417d33c4c3a766adea3c3c1ecb2f39fa.png](https://github.com/litter-fish/ReadSource/blob/master/images/dubbo%E6%9C%8D%E5%8A%A1%E5%BC%95%E7%94%A8/getClients.png)
 
 **getClients 用于获取客户端实例，实例类型为 ExchangeClient**
 ```
@@ -614,96 +1206,60 @@ public Client connect(URL url, ChannelHandler listener)
 ```
 通过DubboInvoker的refer处理，客户端会通过TCP与服务端打开一个长连接，用于进行RPC调用
 
-### RegistryProtocol 的 refer 方法
-```
-/**
- - 首先为 url 设置协议头，然后根据 url 参数加载注册中心实例。
- - 然后获取 group 配置，根据 group 配置决定 doRefer 第一个参数的类型
- */
-public <T> Invoker<T> refer(Class<T> type, URL url) throws RpcException {
-    // 取 registry 参数值，并将其设置为协议头
-    url = url.setProtocol(
-        url.getParameter(
-                Constants.REGISTRY_KEY, Constants.DEFAULT_REGISTRY))
-            .removeParameter(Constants.REGISTRY_KEY);
-    // 获取注册中心实例
-    Registry registry = registryFactory.getRegistry(url);
-    if (RegistryService.class.equals(type)) {
-        return proxyFactory.getInvoker((T) registry, type, url);
-    }
 
-    // 将 url 查询字符串转为 Map
-    Map<String, String> qs =
-        StringUtils.parseQueryString(
-            url.getParameterAndDecoded(Constants.REFER_KEY));
-    // 获取 group 配置
-    String group = qs.get(Constants.GROUP_KEY);
-    if (group != null && group.length() > 0) {
-        if ((Constants.COMMA_SPLIT_PATTERN.split(group)).length > 1
-                || "*".equals(group)) {
-            // 通过 SPI 加载 MergeableCluster 实例，并调用 doRefer 继续执行服务引用逻辑
-            return doRefer(getMergeableCluster(), registry, type, url);
+构建filter调用链
+```
+// com/alibaba/dubbo/rpc/protocol/ProtocolFilterWrapper.java
+private static <T> Invoker<T> buildInvokerChain(final Invoker<T> invoker, String key, String group) {
+    Invoker<T> last = invoker;
+    //获得所有激活的Filter（已经排好序的）
+    List<Filter> filters = ExtensionLoader.getExtensionLoader(Filter.class).getActivateExtension(invoker.getUrl(), key, group);
+    if (!filters.isEmpty()) {
+        for (int i = filters.size() - 1; i >= 0; i--) {
+            final Filter filter = filters.get(i);
+            //复制引用，构建filter调用链
+            final Invoker<T> next = last;
+            //这里只是构造一个最简化的Invoker作为调用链的载体Invoker
+            last = new Invoker<T>() {
+
+                @Override
+                public Class<T> getInterface() {
+                    return invoker.getInterface();
+                }
+
+                @Override
+                public URL getUrl() {
+                    return invoker.getUrl();
+                }
+
+                @Override
+                public boolean isAvailable() {
+                    return invoker.isAvailable();
+                }
+
+                @Override
+                public Result invoke(Invocation invocation) throws RpcException {
+                    return filter.invoke(next, invocation);
+                }
+
+                @Override
+                public void destroy() {
+                    invoker.destroy();
+                }
+
+                @Override
+                public String toString() {
+                    return invoker.toString();
+                }
+            };
         }
     }
-    // 调用 doRefer 继续执行服务引用逻辑
-    return doRefer(cluster, registry, type, url);
+    return last;
 }
 ```
-首先为 url 设置协议头，然后根据 url 参数加载注册中心实例。
-接着获取 group 配置，根据 group 配置决定 doRefer 第一个参数的类型
 
-**RegistryProtocol 的服务引用处理**
-```
-private <T> Invoker<T> doRefer(
-        Cluster cluster, Registry registry, Class<T> type, URL url) {
-    // 创建 RegistryDirectory 实例
-    RegistryDirectory<T> directory = new RegistryDirectory<T>(type, url);
-    // 设置注册中心和协议
-    directory.setRegistry(registry);
-    directory.setProtocol(protocol);
-    Map<String, String> parameters =
-        new HashMap<String, String>(directory.getUrl().getParameters());
-    // 生成服务消费者链接
-    URL subscribeUrl =
-        new URL(
-            Constants.CONSUMER_PROTOCOL,
-            parameters.remove(Constants.REGISTER_IP_KEY),
-            0,
-            type.getName(),
-            parameters);
-
-    // 注册服务消费者，在 consumers 目录下新节点
-    if (!Constants.ANY_VALUE.equals(url.getServiceInterface())
-            && url.getParameter(Constants.REGISTER_KEY, true)) {
-        registry
-            .register(
-                subscribeUrl
-                    .addParameters(
-                        Constants.CATEGORY_KEY,
-                        Constants.CONSUMERS_CATEGORY,
-                        Constants.CHECK_KEY,
-                        String.valueOf(false)));
-    }
-
-    // 订阅 providers、configurators、routers 等节点数据
-    directory.subscribe(subscribeUrl.addParameter(Constants.CATEGORY_KEY,
-            Constants.PROVIDERS_CATEGORY
-                    - "," + Constants.CONFIGURATORS_CATEGORY
-                    - "," + Constants.ROUTERS_CATEGORY));
-
-    // 一个注册中心可能有多个服务提供者，因此这里需要将多个服务提供者合并为一个
-    Invoker invoker = cluster.join(directory);
-    ProviderConsumerRegTable
-        .registerConsumer(invoker, url, subscribeUrl, directory);
-    return invoker;
-}
-```
-RegistryProtocol 的服务引用处理逻辑：
-1. 首先生成服务消费者链接，
-2. 接着注册服务消费者，在 consumers 目录下新节点,
-3. 其次订阅 providers、configurators、routers 等节点数据，
-4. 最后需要将多个服务提供者合并为一个invoker
-
+handler实例：
+![068a2ee71b15aa00a8ad1984fa6de2cf.png](https://github.com/litter-fish/ReadSource/blob/master/images/dubbo%E6%9C%8D%E5%8A%A1%E5%BC%95%E7%94%A8/handler.png)
 
 ### 创建代理，入口方法为 ProxyFactory 的 getProxy
 ```
