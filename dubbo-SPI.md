@@ -84,7 +84,7 @@ private ExtensionLoader(Class<?> type) {
 ExtensionLoader.getExtensionLoader：获取扩展类加载的实例，如
 getAdaptiveExtension：获取适配器扩展对象工厂AdaptiveExtensionFactory
 
-**自适应扩展对象工厂AdaptiveExtensionFactory**
+**适配器扩展对象工厂AdaptiveExtensionFactory**
 ```
 @Adaptive
 public class AdaptiveExtensionFactory implements ExtensionFactory {
