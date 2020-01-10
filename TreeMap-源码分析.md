@@ -1,5 +1,5 @@
 ### 类继承关系
-![1dab9319fc58584cfae0192e62b29811.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p177)
+![1dab9319fc58584cfae0192e62b29811.png](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/TreeMap.png)
 
 ### Tree节点
 ```
@@ -76,21 +76,29 @@ public TreeMap(SortedMap<K, ? extends V> m) {
 情形2：如果插入节点的父节点是黑色的，插入的话并不会改变红黑树的性质
 
 情形3：如果插入节点的父节点P和叔父节点U都为红色
-![743fc2c288c132fd900e8079af9deb1d.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p191)
+
+![743fc2c288c132fd900e8079af9deb1d.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_1.jpg)
+
 处理：交换祖父节点和父亲、叔父节点的颜色，此时祖父节点颜色为红色，
-![863c62bfc5a1f8fb8f1f23e0fcf6f9a3.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p192)
+
+![863c62bfc5a1f8fb8f1f23e0fcf6f9a3.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_9.jpg)
 
 情形4：如果插入节点的父节点P是红色，而叔父节点U是黑色，且新增节点N是P的右孩子，P是G的左孩子
-![7b8aeae73f36d811d73fad2ce9c642c7.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p193)
+
+![7b8aeae73f36d811d73fad2ce9c642c7.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_5.jpg)
+
 处理：父节点进行一次左旋操作，转换为情形5进行处理
-![5e556db1cdb80f91efb497c324fce8b7.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p196)
+
+![5e556db1cdb80f91efb497c324fce8b7.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_3.jpg)
 
 情形5：如果插入节点的父节点P是红色，而叔父节点U是黑色或缺失，同时新增节点N是P的左孩子且P也是G的左孩子
-![6a37f6553425058c7793f973b6c3e4df.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p194)
+
+![6a37f6553425058c7793f973b6c3e4df.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_15.jpg)
 处理：
 1. 交换父节点和祖父节点颜色
 2. 将祖父节点做右旋操作
-![cb7795bb7b7e7adc4bd7bcaf8daf7385.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p195)
+
+![cb7795bb7b7e7adc4bd7bcaf8daf7385.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_4.jpg)
 
 
 
@@ -223,7 +231,7 @@ private void fixAfterInsertion(Entry<K,V> x) {
 ```
 
 ### 左旋转
-![ff0de0026633645002052e79e5d2ce79.gif](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p178)
+![ff0de0026633645002052e79e5d2ce79.gif](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/r-left-1.gif)
 
 ```
 private void rotateLeft(Entry<K,V> p) {
@@ -254,7 +262,7 @@ private void rotateLeft(Entry<K,V> p) {
 ```
 
 ### 右旋
-![772eb4f59b7f5ba6da045f220a506d04.gif](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p179)
+![772eb4f59b7f5ba6da045f220a506d04.gif](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/r-right.gif)
 
 ```
 private void rotateRight(Entry<K,V> p) {
@@ -292,44 +300,58 @@ private void rotateRight(Entry<K,V> p) {
 1. 如果删除的节点没有孩子，直接删除
 2. 删除的节点只有一个孩子，直接用孩子顶替
 3. 如果删除的节点存在两个孩子，则查找左子树的最大值或右子树的最小值，替换节点，然后转换成删除一个孩子的情况，如下图所示，删除x节点
-![94ec2db3d1aced352a336f2094ab178f.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p180)
+
+![94ec2db3d1aced352a336f2094ab178f.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree.jpg)
 
 删除节点x后，存在以下一些情况
 情况1：被删除节点为根节点或者是红色节点
 无需操作
 
 情况2：N的兄弟节点sib是红色
-![f4dacfe4a590fd7a803c68683db6fe9f.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p187)
+
+![f4dacfe4a590fd7a803c68683db6fe9f.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_13.jpg)
 处理：
 1. 交换兄弟节点和其父节点的颜色
 2. 再将父节点左旋
 3. 设置父节点的右孩子为新的兄弟节点，此时被转换成情况3-1
-![90ad94acf6e3dc3c4039b2852ed9aaf7.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p184)
+
+![90ad94acf6e3dc3c4039b2852ed9aaf7.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_7.jpg)
 
 情况3：父节点可能是红色也可能是黑色
 3-1：父节点红色的情况
-![08ed82dd69e1ad8c95c4ab0a84fda8cf.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p185)
+
+![08ed82dd69e1ad8c95c4ab0a84fda8cf.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_6.jpg)
+
 处理：设置兄弟节点为红色，同时将删除替换的节点设置成其父类的节点，此时不满足节点是黑色的循环条件，跳出循环，最后将节点设置成黑色
-![9fc633d6ec7f52c84afc5ec8d268b471.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p186)
+
+![9fc633d6ec7f52c84afc5ec8d268b471.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_11.jpg)
+
 3-2：父节点黑色情况
-![193ead0374ef597d92beafd1a9a22a39.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p189)
+
+![193ead0374ef597d92beafd1a9a22a39.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_8.jpg)
+
 处理：设置兄弟节点sib为红色，此时经过父节点的黑色节点数相同了，但不经过父节点的黑色节点比其多了一个，此时将经过父节点这颗子树当做一个整体进行循环处理
-![18c34ad880252f3eb4721583a12a269c.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p188)
+
+![18c34ad880252f3eb4721583a12a269c.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_16.jpg)
 
 情况4：删除后替换的N节点是父节点的左子树，兄弟节点的左孩子SL是红色、右孩子SR是黑色的。
-![57b58bef949db42e416855ba14c2c480.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p182)
+
+![57b58bef949db42e416855ba14c2c480.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_12.jpg)
 处理：
 1. 交换叔父节点和叔父节点的左节点的颜色
 2. 再将兄弟节点进行右旋操作
 3. 重新设置sib节点将会转换成情况5再做处理
-![6c52ac2d5d30fdaee6614ca5482a47cd.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p181)
+
+![6c52ac2d5d30fdaee6614ca5482a47cd.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_10.jpg)
 
 情况5：兄弟节点的右节点是红色，此时左节点可能是红色也可能是黑色的
-![629cd2815612841774ae594858933e6c.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p183)
+
+![629cd2815612841774ae594858933e6c.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_14.jpg)
 处理
 1. Sib颜色设置成P的颜色，P和sib的右节点设置成黑色
 2. 父节点P左旋
-![adf4b96d4342b091fbc40009ab466914.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p190)
+
+![adf4b96d4342b091fbc40009ab466914.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/TreeMap%20%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90/tree_2.jpg)
 
 
 ### 删除源码
