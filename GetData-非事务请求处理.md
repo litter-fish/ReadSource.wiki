@@ -1,11 +1,12 @@
-### GetData 非事务请求处理
 处理过程：
-![053a88c66be99280d5d810e8b67344f3.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p152)
+
+![053a88c66be99280d5d810e8b67344f3.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/GetData%20%E9%9D%9E%E4%BA%8B%E5%8A%A1%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86/tree.jpg)
 
 ### 预处理
 
 预处理序列图：
-![7d1209e0d634c35c87f19da5caa5c406.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p709)
+
+![7d1209e0d634c35c87f19da5caa5c406.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/GetData%20%E9%9D%9E%E4%BA%8B%E5%8A%A1%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86/PrepRequestProcessor.png)
 
 1. I/O层接收来自客户端的请求，NIOServerCnxn 负责维护客户端的连接
 2. 判断是否是客户端“会话创建”请求
@@ -201,7 +202,7 @@ synchronized public void checkSession(long sessionId, Object owner)
 
 非事务请求处理的时序图：
 
-![c876f4ac40121422bd8d2ccb907087c0.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p710)
+![c876f4ac40121422bd8d2ccb907087c0.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/GetData%20%E9%9D%9E%E4%BA%8B%E5%8A%A1%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86/processor.png)
 
 5. 非事务处理器，PrepRequestProcessor 处理器链提交请求后，会先后经过 ProposalRequestProcessor、
 CommitProcessor、ToBeAppliedRequestProcessor、FinalRequestProcessor等几个处理器，只有处理器
@@ -299,7 +300,7 @@ public void run() {
 
 FinalRequestProcessor处理器处理序列图：
 
-![3db97524f2abf139bb5677d3a672b52f.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p711)
+![3db97524f2abf139bb5677d3a672b52f.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/GetData%20%E9%9D%9E%E4%BA%8B%E5%8A%A1%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86/GetFinalRequestProcessor.png)
 
 ```
 public void processRequest(Request request) {
@@ -481,7 +482,7 @@ synchronized public void copyStat(Stat to) {
 
 请求响应的时序图：
 
-![65a23b5c18f26c68b29e66aff4f0fdd8.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p712)
+![65a23b5c18f26c68b29e66aff4f0fdd8.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/GetData%20%E9%9D%9E%E4%BA%8B%E5%8A%A1%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86/GetFinalRequestProcessor.png)
 
 7. 创建响应体 SetDataResponse
 ```
