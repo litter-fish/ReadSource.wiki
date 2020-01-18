@@ -28,7 +28,7 @@ public class WatcherEvent implements Record {
 
 客户端注册Watcher时序图：
 
-![6a0945de5cebb2f3e9c6a14683a1e070.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p722)
+![6a0945de5cebb2f3e9c6a14683a1e070.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/zk%20Watcher/watcher_client.png)
 
 zookeeper 中调用 getData 时会传入一个watcher
 ```
@@ -128,7 +128,7 @@ public void register(int rc) {
 
 服务端处理watcher时序图：
 
-![156df4e6545dd227a4297db313a471b3.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p724)
+![156df4e6545dd227a4297db313a471b3.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/zk%20Watcher/watcher_service.png)
 
 FinalRequestProcessor 中的 processRequest 判断是否需要进行watcher注册
 
@@ -205,7 +205,7 @@ public class WatchManager {
 
 watcher 事件服务端的触发时序图：
 
-![b0090853771bd0592ed12077a9818ae1.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p725)
+![b0090853771bd0592ed12077a9818ae1.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/zk%20Watcher/tigger_watcher.png)
 
 FinalRequestProcessor 中接收到setData操作后，最终会在 WatchManager 中进行事件触发操作
 
@@ -343,7 +343,7 @@ synchronized public void process(WatchedEvent event) {
 
 客户端接收到事件回调时序图：
 
-![40a85335b22538668669a87cf2b85ade.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p726)
+![40a85335b22538668669a87cf2b85ade.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/zk%20Watcher/invokeWatcher.png)
 
 对于来自服务端的通知，统一由SendThread.readResponse接收处理
 
