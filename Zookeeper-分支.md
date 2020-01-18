@@ -3,7 +3,7 @@
 * [zookeeper 请求处理](https://github.com/litter-fish/ReadSource/wiki/zookeeper-%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86)
     * [创建会话请求](https://github.com/litter-fish/ReadSource/wiki/%E5%88%9B%E5%BB%BA%E4%BC%9A%E8%AF%9D%E8%AF%B7%E6%B1%82)
     * [Create节点请求](https://github.com/litter-fish/ReadSource/wiki/%E5%88%9B%E5%BB%BA%E4%BC%9A%E8%AF%9D%E8%AF%B7%E6%B1%82)
-    * [Set请求](https://github.com/litter-fish/ReadSource/wiki/%E5%88%9B%E5%BB%BA%E4%BC%9A%E8%AF%9D%E8%AF%B7%E6%B1%82)
+    * [Set请求](https://github.com/litter-fish/ReadSource/wiki/SetData-%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86)
     * [Get请求](https://github.com/litter-fish/ReadSource/wiki/GetData-%E9%9D%9E%E4%BA%8B%E5%8A%A1%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86)
 * [Zookeeper 请求处理器链](https://github.com/litter-fish/ReadSource/wiki/Zookeeper-%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86%E5%99%A8%E9%93%BE)
 * [Zookeeper 选举流程](https://github.com/litter-fish/ReadSource/wiki/Zookeeper-%E9%80%89%E4%B8%BE%E6%B5%81%E7%A8%8B)
