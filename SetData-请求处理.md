@@ -1,11 +1,12 @@
 过程图：
-![c39867718fb0c994dcefc6b61aab03e9.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p713)
+
+![c39867718fb0c994dcefc6b61aab03e9.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/SetData%20%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86/tree.jpg)
 
 ### 预处理
 
 客户端请求处理时序图：
 
-![66eadf39db11a909f82c8dd1a0810cda.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p715)
+![66eadf39db11a909f82c8dd1a0810cda.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/SetData%20%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86/PrepRequestProcessor.png)
 
 1. I/O层接收来自客户端的请求，NIOServerCnxn 负责维护客户端的连接
 2. 判断是否是客户端“会话创建”请求
@@ -121,7 +122,7 @@ public void processRequest(Request request) {
 
 PrepRequestProcessor 处理器线程处理时序图：
 
-![b6c17b1031f3f6a3a3026137f6a4b88a.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p717)
+![b6c17b1031f3f6a3a3026137f6a4b88a.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/SetData%20%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86/SetDataProcessRequest.png)
 
 PrepRequestProcessor 处理器线程进行处理
 ```
@@ -488,7 +489,7 @@ void addChangeRecord(ChangeRecord c) {
 
 ProposalRequestProcessor 处理时序图：
 
-![7da00327cf84759a9c67ac141fcb4745.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p718)
+![7da00327cf84759a9c67ac141fcb4745.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/SetData%20%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86/ProposalRequestProcessor.png)
 
 同上，事务请求交给 ProposalRequestProcessor 处理器，随后会进入三个子流程进行处理：Sync流程，Proposal流程，commit流程
 
@@ -1375,7 +1376,7 @@ public void addCommittedProposal(Request request) {
 
 请求响应处理时序图：
 
-![65a23b5c18f26c68b29e66aff4f0fdd8.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p720)
+![65a23b5c18f26c68b29e66aff4f0fdd8.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/SetData%20%E8%AF%B7%E6%B1%82%E5%A4%84%E7%90%86/ReplyResponce.png)
 
 7. SetData请求的响应
 ```
