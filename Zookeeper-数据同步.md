@@ -17,7 +17,8 @@ LinkedList<Proposal> proposals = leader.zk.getZKDatabase().getCommittedLog();
 
 ### 直接差异化同步
 场景：peerLastZxid 介于 minCommittedLog 和 maxCommittedLog 之间
-1.Leader对于同步的处理：
+
+1. Leader对于同步的处理：
 Leader首先会向Learner服务器发送一个DIFF指令，通知Learner服务器，进行差异化数据同步阶段，
 同步过程中，对于每个Proposal都会发送一个Proposal内容数据包和Commit指令数据包，
 接着会发送一个 NEWLEADER指令，用于通知learner，已经将提案缓存队列中的Proposal都已经同步了，并等待Learner服务器反馈数据同步完成的ACK指令
@@ -46,6 +47,32 @@ Leader服务器的提议缓存队列 = [0x500000001, 0x500000002, 0x500000003, 0
 
 ### 先回滚在差异同步（TRUNC + DIFF）
 
+假设A、B、C三台服务器，开始Leader为B，Epoch为5，处理了0x500000001、0x500000002提案，并且已经提交给了Learner服务器
+
+一个新的提案0x500000003，Leader已经写入到Leader本地事务日志中，此时服务器B崩溃了，提案没被发送出去。
+接着A、C服务器进行选举，产生新的Leader A，Epoch为6，这时处理了0x600000001、0x600000002提案，这时服务器B启动了，需要与新的
+Leader进行数据同步。
+
+这时 peerLastZxid = 0x500000003，maxCommittedLog = 0x600000002，minCommittedLog = 0x500000001
+proposals = [0x500000001, 0x500000002, 0x600000001, 0x600000002]
+
+进行赋值：
+zxidToSend = 0x500000002
+updates = 0x500000002
+
+首先发送一个TRUNC指令，且zxid等于服务器B崩溃前新Leader处理的最后提议，
+接着发送提议缓存队列中的每个提议，每次发送一个时都会发送一个COMMIT指令。
+
+发送数据包顺序：
+
+| 发送顺序 | 数据包类型  | 对应ZXID  |
+| --- | --- | --- |
+| 1 | TRUNC | 0x500000002 |
+| 2 | PROPOSAL | 0x600000001 |
+| 3 | COMMIT | 0x600000001 |
+| 4 | PROPOSAL  | 0x600000002 |
+| 5 | COMMIT | 0x600000002 |
+
 
 ### 仅回滚（TRUNC）
 场景：peerLastZxid 大于 maxCommittedLog
@@ -62,6 +89,7 @@ Learner接收到后会进行反序列化，用于与内存数据库中。
 Leader 数据同步主流程
 
 ```
+// org/apache/zookeeper/server/quorum/LearnerHandler.java
 public void run() {
     try {
         // 省略Leader与Learner状态的交互
@@ -117,43 +145,19 @@ public void run() {
                     // whether to expect a trunc or a diff
                     boolean firstPacket=true;
 
-                    // If we are here, we can use committedLog to sync with
-                    // follower. Then we only need to decide whether to
-                    // send trunc or not
                     packetToSend = Leader.DIFF;
                     zxidToSend = maxCommittedLog;
 
                     for (Proposal propose: proposals) {
-                        // skip the proposals the peer already has
                         // 跳过已经处理的提案
                         if (propose.packet.getZxid() <= peerLastZxid) {
                             prevProposalZxid = propose.packet.getZxid();
                             continue;
                         } else {
-                            // If we are sending the first packet, figure out whether to trunc
-                            // in case the follower has some proposals that the leader doesn't
                             if (firstPacket) {
                                 firstPacket = false;
-                                // Does the peer have some proposals that the leader hasn't seen yet
-                                // 回滚
-                                /**
-                                 *
-                                 * 假设A、B、C三台服务器，开始Leader为B，Epoch为5，处理了0x500000001、0x500000002提案，并且已经提交给了Learner服务器
-                                 * 一个新的提案0x500000003，Leader已经写入到Leader本地事务日志中，此时服务器B崩溃了，提案没被发送出去。
-                                 *
-                                 * 接着A、C服务器进行选举，产生新的Leader A，Epoch为6，这时处理了0x600000001、0x600000002提案，这时服务器A启动了，需要与新的
-                                 * Leader进行数据同步。
-                                 *
-                                 * 这时 peerLastZxid = 0x500000003，maxCommittedLog = 0x600000002，minCommittedLog = 0x500000001
-                                 *
-                                 * proposals = [0x500000001, 0x500000002, 0x600000001, 0x600000002]
-                                 *
-                                 * 进行赋值：
-                                 * zxidToSend = 0x500000002
-                                 * updates = 0x500000002
-                                 */
+                                // 先回滚处理后差异同步，确认回滚点
                                 if (prevProposalZxid < peerLastZxid) {
-                                    // send a trunc message before sending the diff
                                     packetToSend = Leader.TRUNC;
                                     zxidToSend = prevProposalZxid;
                                     updates = zxidToSend;
@@ -231,11 +235,6 @@ public void run() {
             }
         }.start();
 
-        /*
-         * Have to wait for the first ACK, wait until
-         * the leader is ready, and only then we can
-         * start processing messages.
-         */
         qp = new QuorumPacket();
         // 等待learner反馈ACK指令
         ia.readRecord(qp, "packet");
@@ -249,90 +248,29 @@ public void run() {
 
         syncLimitCheck.start();
 
-        // now that the ack has been processed expect the syncLimit
         sock.setSoTimeout(leader.self.tickTime * leader.self.syncLimit);
 
-        /*
-         * Wait until leader starts up
-         */
         synchronized(leader.zk){
             while(!leader.zk.isRunning() && !this.isInterrupted()){
                 leader.zk.wait(20);
             }
         }
-        // Mutation packets will be queued during the serialize,
-        // so we need to mark when the peer can actually start
-        // using the data
 
         // 发送 UPTODATE 指令，告诉Learner终止数据同步操作
         queuedPackets.add(new QuorumPacket(Leader.UPTODATE, -1, null, null));
 
-        while (true) {
-            qp = new QuorumPacket();
-            // 读阻塞，等待Learner 反馈 UPTODATE 指令的确认 ACK
-            ia.readRecord(qp, "packet");
-
-            long traceMask = ZooTrace.SERVER_PACKET_TRACE_MASK;
-            if (qp.getType() == Leader.PING) {
-                traceMask = ZooTrace.SERVER_PING_TRACE_MASK;
-            }
-            if (LOG.isTraceEnabled()) {
-                ZooTrace.logQuorumPacket(LOG, traceMask, 'i', qp);
-            }
-            tickOfNextAckDeadline = leader.self.tick.get() + leader.self.syncLimit;
-
-
-            ByteBuffer bb;
-            long sessionId;
-            int cxid;
-            int type;
-
-            switch (qp.getType()) {
-            case Leader.ACK:
-                if (this.learnerType == LearnerType.OBSERVER) {
-                    if (LOG.isDebugEnabled()) {
-                        LOG.debug("Received ACK from Observer  " + this.sid);
-                    }
-                }
-                syncLimitCheck.updateAck(qp.getZxid());
-                leader.processAck(this.sid, qp.getZxid(), sock.getLocalSocketAddress());
-                break;
-            // 省略无关代码
-            default:
-                LOG.warn("unexpected quorum packet, type: {}", packetToString(qp));
-                break;
-            }
-        }
-    } catch (IOException e) {
-        if (sock != null && !sock.isClosed()) {
-            LOG.error("Unexpected exception causing shutdown while sock "
-                    + "still open", e);
-            //close the socket to make sure the
-            //other side can see it being close
-            try {
-                sock.close();
-            } catch(IOException ie) {
-                // do nothing
-            }
-        }
-    } catch (InterruptedException e) {
-        LOG.error("Unexpected exception causing shutdown", e);
-    } finally {
-        LOG.warn("******* GOODBYE "
-                + (sock != null ? sock.getRemoteSocketAddress() : "<null>")
-                + " ********");
-        shutdown();
-    }
+        // 
+    } // catch
 }
 ```
 
 Learner 服务器接收到数据同步的处理主流程
 ```
+// org/apache/zookeeper/server/quorum/Learner.java
 protected void syncWithLeader(long newLeaderZxid) throws IOException, InterruptedException{
     QuorumPacket ack = new QuorumPacket(Leader.ACK, 0, null, null);
     QuorumPacket qp = new QuorumPacket();
     long newEpoch = ZxidUtils.getEpochFromZxid(newLeaderZxid);
-
     boolean snapshotNeeded = true;
     // 阻塞等待leader进行数据同步的第一个数据包
     readPacket(qp);
@@ -347,14 +285,14 @@ protected void syncWithLeader(long newLeaderZxid) throws IOException, Interrupte
         // 全量同步
         else if (qp.getType() == Leader.SNAP) {
             LOG.info("Getting a snapshot from leader 0x" + Long.toHexString(qp.getZxid()));
-            // The leader is going to dump the database
-            // clear our own database and read
+            // 清除内存数据
             zk.getZKDatabase().clear();
+            // 反序列化快照文件
             zk.getZKDatabase().deserializeSnapshot(leaderIs);
             String signature = leaderIs.readString("signature");
             if (!signature.equals("BenWasHere")) {
                 LOG.error("Missing signature. Got " + signature);
-                throw new IOException("Missing signature");
+                throw new IOException("Missing signature");                   
             }
             zk.getZKDatabase().setlastProcessedZxid(qp.getZxid());
         // 回滚同步
@@ -362,6 +300,7 @@ protected void syncWithLeader(long newLeaderZxid) throws IOException, Interrupte
             //we need to truncate the log to the lastzxid of the leader
             LOG.warn("Truncating log to get in sync with the leader 0x"
                     + Long.toHexString(qp.getZxid()));
+            // 回滚日志操作
             boolean truncated=zk.getZKDatabase().truncateLog(qp.getZxid());
             if (!truncated) {
                 // not able to truncate the log
@@ -380,23 +319,20 @@ protected void syncWithLeader(long newLeaderZxid) throws IOException, Interrupte
         zk.createSessionTracker();
 
         long lastQueued = 0;
-
         boolean isPreZAB1_0 = true;
-
         boolean writeToTxnLog = !snapshotNeeded;
         // we are now going to start getting transactions to apply followed by an UPTODATE
-        // 指令 UPTODATE 结束数据同步流程
         outerLoop:
         while (self.isRunning()) {
             // 阻塞，读取提议数据包
             readPacket(qp);
             switch(qp.getType()) {
-            case Leader.PROPOSAL:
+            case Leader.PROPOSAL: // 提案处理
                 PacketInFlight pif = new PacketInFlight();
                 pif.hdr = new TxnHeader();
                 pif.rec = SerializeUtils.deserializeTxn(qp.getData(), pif.hdr);
                 if (pif.hdr.getZxid() != lastQueued + 1) {
-                LOG.warn("Got zxid 0x"
+                    LOG.warn("Got zxid 0x"
                         + Long.toHexString(pif.hdr.getZxid())
                         + " expected 0x"
                         + Long.toHexString(lastQueued + 1));
@@ -418,10 +354,6 @@ protected void syncWithLeader(long newLeaderZxid) throws IOException, Interrupte
                 }
                 break;
             case Leader.INFORM:
-                /*
-                 * Only observer get this type of packet. We treat this
-                 * as receiving PROPOSAL and COMMMIT.
-                 */
                 PacketInFlight packet = new PacketInFlight();
                 packet.hdr = new TxnHeader();
                 packet.rec = SerializeUtils.deserializeTxn(qp.getData(), packet.hdr);
@@ -441,21 +373,16 @@ protected void syncWithLeader(long newLeaderZxid) throws IOException, Interrupte
                     packetsCommitted.add(qp.getZxid());
                 }
                 break;
-            case Leader.UPTODATE:
+            case Leader.UPTODATE: // UPTODATE 指令，告诉Learner终止数据同步操作
                 if (isPreZAB1_0) {
                     zk.takeSnapshot();
                     self.setCurrentEpoch(newEpoch);
                 }
-                self.cnxnFactory.setZooKeeperServer(zk);
+                self.cnxnFactory.setZooKeeperServer(zk);                
                 break outerLoop;
 
             // 通知learner，已经将提案缓存队列中的Proposal都已经同步了。
-            case Leader.NEWLEADER: // Getting NEWLEADER here instead of in discovery
-                // means this is Zab 1.0
-                // Create updatingEpoch file and remove it after current
-                // epoch is set. QuorumPeer.loadDataBase() uses this file to
-                // detect the case where the server was terminated after
-                // taking a snapshot but before setting the current epoch.
+            case Leader.NEWLEADER: // Getting NEWLEADER here instead of in discovery 
                 File updating = new File(self.getTxnFactory().getSnapDir(),
                                     QuorumPeer.UPDATING_EPOCH_FILENAME);
                 if (!updating.exists() && !updating.createNewFile()) {
@@ -483,6 +410,72 @@ protected void syncWithLeader(long newLeaderZxid) throws IOException, Interrupte
     writePacket(ack, true);
     sock.setSoTimeout(self.tickTime * self.syncLimit);
 
-    // 省略无关代码
+    // 启动Learner服务器
+    zk.startup();
+    // 省略其他代码
+}
+```
+
+回滚日志操作
+```
+// org/apache/zookeeper/server/ZKDatabase.java
+public boolean truncateLog(long zxid) throws IOException {
+    clear();
+
+    // truncate the log
+    boolean truncated = snapLog.truncateLog(zxid);
+
+    if (!truncated) {
+        return false;
+    }
+
+    loadDataBase();
+    return true;
+}
+```
+
+回滚日志
+```
+// org/apache/zookeeper/server/persistence/FileTxnSnapLog.java
+public boolean truncateLog(long zxid) throws IOException {
+    // close the existing txnLog and snapLog
+    close();
+
+    // truncate it
+    FileTxnLog truncLog = new FileTxnLog(dataDir);
+    boolean truncated = truncLog.truncate(zxid);
+    truncLog.close();
+
+    txnLog = new FileTxnLog(dataDir);
+    snapLog = new FileSnap(snapDir);
+
+    return truncated;
+}
+```
+
+回滚
+```
+// org/apache/zookeeper/server/persistence/FileTxnLog.java
+public boolean truncate(long zxid) throws IOException {
+    FileTxnIterator itr = null;
+    try {
+        itr = new FileTxnIterator(this.logDir, zxid);
+        PositionInputStream input = itr.inputStream;
+        // 
+        long pos = input.getPosition();
+        // now, truncate at the current position
+        RandomAccessFile raf = new RandomAccessFile(itr.logFile, "rw");
+        raf.setLength(pos);
+        raf.close();
+        // 下一个日志
+        while (itr.goToNextLog()) {
+            if (!itr.logFile.delete()) {
+                LOG.warn("Unable to truncate {}", itr.logFile);
+            }
+        }
+    } finally {
+        close(itr);
+    }
+    return true;
 }
 ```
