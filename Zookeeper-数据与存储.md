@@ -1,5 +1,6 @@
 ### 内存数据 DataTree 的数据结构：
-![05ba810ad46525fba0fa45f91ab1a397.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p727)
+
+![05ba810ad46525fba0fa45f91ab1a397.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/Zookeeper%20%E6%95%B0%E6%8D%AE%E4%B8%8E%E5%AD%98%E5%82%A8/ZKDatabase.png)
 
 ### 事务日志
 
@@ -15,7 +16,7 @@
 
 事务日志的写入时序图：
 
-![9aa19163db8b777afe29c1e44a068189.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p728)
+![9aa19163db8b777afe29c1e44a068189.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/Zookeeper%20%E6%95%B0%E6%8D%AE%E4%B8%8E%E5%AD%98%E5%82%A8/appendLog.png)
 
 ```
 // org/apache/zookeeper/server/persistence/FileTxnLog.java
@@ -147,7 +148,7 @@ public static void writeTxnBytes(OutputArchive oa, byte[] bytes)
 
 执行数据快照的时序图：
 
-![a44a2655f8e1b1cf9e96695cd505384c.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p729)
+![a44a2655f8e1b1cf9e96695cd505384c.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/Zookeeper%20%E6%95%B0%E6%8D%AE%E4%B8%8E%E5%AD%98%E5%82%A8/takeSnapshot.png)
 
 ```
 // org/apache/zookeeper/server/ZooKeeperServer.java
@@ -297,7 +298,7 @@ void serializeNode(OutputArchive oa, StringBuilder path) throws IOException {
 
 使用快照初始化时序图：
 
-![e5209c2ed5b394037b78e0131fc6629a.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p730)
+![e5209c2ed5b394037b78e0131fc6629a.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/Zookeeper%20%E6%95%B0%E6%8D%AE%E4%B8%8E%E5%AD%98%E5%82%A8/loadDataBase.png)
 
 加载数据
 ```
