@@ -46,7 +46,8 @@ public StaticHostProvider(Collection<InetSocketAddress> serverAddresses) {
 }
 ```
 打乱后的地址会组成一个圆环
-![3054b5a00475507cbc8132149764ce1d.jpeg](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p153)
+
+![3054b5a00475507cbc8132149764ce1d.jpeg](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/Zookeeper%20%E4%BC%9A%E8%AF%9D/tree.jpg)
 
 每次获取地址时，即调用next时，currentIndex进行+1操作
 
@@ -560,7 +561,8 @@ ConcurrentHashMap<Long, Integer> sessionsWithTimeout;
 
 **分桶策略**
 将类似的会话放在同一块中进行管理，以便Zookeeper对会话进行不同区块的隔离处理以及同一区块的统一处理
-![481082fc8788725934ddc072a3a34fa6.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p154)
+
+![481082fc8788725934ddc072a3a34fa6.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/Zookeeper%20%E4%BC%9A%E8%AF%9D/捕获.PNG)
 
 Zookeeper按照“下次超时时间点” (ExpirationTime)原则，将会话都分配在不同的区块中，ExpirationTime = currentTime + SessionTimeOut
 ```
@@ -572,7 +574,8 @@ private long roundToInterval(long time) {
 
 **会话激活**
 Leader服务器激活客户端会话过程
-![fcc028b29b625eeb4939e00d854b8be5.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p155)
+
+![fcc028b29b625eeb4939e00d854b8be5.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/Zookeeper%20%E4%BC%9A%E8%AF%9D/捕获_1.PNG)
 
 ```
 // 会话激活
@@ -612,7 +615,8 @@ synchronized public boolean touchSession(long sessionId, int timeout) {
 }
 ```
 会话迁移示意图
-![41a78cc17f4ecc27e2034c86b8294277.png](evernotecid://4BE1E756-3307-44B8-9C84-006EF846A03B/appyinxiangcom/25877309/ENResource/p156)
+
+![41a78cc17f4ecc27e2034c86b8294277.png](https://github.com/litter-fish/ReadSource/blob/master/images/zookeeper/Zookeeper%20%E4%BC%9A%E8%AF%9D/捕获_2.PNG)
 
 触发会话激活的情况：
 1. 只要客户端向服务器发送请求，包括读或写请求，就会触发一次会话激活。
